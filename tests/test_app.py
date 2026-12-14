@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import create_app  # noqa: E402
 from providers import (DemoProvider, EdgeProvider, FishProvider, GeminiProvider,  # noqa: E402
                        KokoroProvider)
-from providers.base import ProviderError  # noqa: E402
+from providers.base import TONES, ProviderError  # noqa: E402
 
 
 def make_config(tmp_path):
@@ -306,3 +306,51 @@ def test_fish_add_and_remove_voice(client, tmp_path):
     assert "Fish Audio key" in speak(client, voice="fish:v1", accent="en-VN").get_json()["error"]
     client.delete("/api/fish/voices/v1")
     assert not [v for v in client.get("/api/voices").get_json() if v["provider"] == "fish"]
+
+
+# ---------- Cat voices ----------
+
+def test_cat_voice_effects(client):
+    for effect in ("cat", "kitten", "meow"):
+        response = speak(client, voice="demo:anna", accent="en-US", tone="sad", effect=effect)
+        assert response.status_code == 200, response.get_json()  # feelings work in cat mode
+        audio = client.get(response.get_json()["audio_url"]).data
+        assert audio[:3] == b"ID3" or audio[0] == 0xFF
+    page = client.get("/library").get_data(as_text=True)
+    assert "Kitten voice" in page and "Pure meow" in page
+    download = client.get(f"/download/{response.get_json()['id']}")
+    assert "_meow.mp3" in download.headers["Content-Disposition"]
+
+
+def test_cat_sounds_for_every_feeling():
+    from services import cat_voice
+    for tone in list(TONES) + ["like a pirate"]:
+        sound = cat_voice.cat_language("Hello there, class! Ready?", tone)
+        assert len(sound) > cat_voice.RATE * 0.5 and abs(sound).max() <= 1.0
+        assert len(cat_voice.mood_sound(tone)) > 1000
+
+
+def test_pitch_shift_keeps_length_and_raises_pitch():
+    import numpy as np
+    from services import cat_voice
+    rate = cat_voice.RATE
+    t = np.arange(rate) / rate
+    tone = np.sin(2 * np.pi * 200 * t).astype(np.float32)
+    shifted = cat_voice.pitch_shift(tone, 1.5)
+    assert abs(len(shifted) - len(tone)) < rate * 0.05
+    spectrum = np.abs(np.fft.rfft(shifted[2000:-2000]))
+    peak = np.fft.rfftfreq(len(shifted) - 4000, 1 / rate)[np.argmax(spectrum)]
+    assert 280 < peak < 320  # 200 Hz x 1.5
+
+
+def test_old_library_gets_new_column(tmp_path):
+    import sqlite3
+    from database.db import init_db
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as c:
+        c.execute("CREATE TABLE speeches (id INTEGER PRIMARY KEY, text TEXT, provider TEXT, voice_id TEXT,"
+                  " voice_name TEXT, gender TEXT, accent TEXT, tone TEXT, speed REAL, audio_file TEXT,"
+                  " created_at TEXT)")
+    init_db(path)
+    with sqlite3.connect(path) as c:
+        assert "effect" in [row[1] for row in c.execute("PRAGMA table_info(speeches)")]

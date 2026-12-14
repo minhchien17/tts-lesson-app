@@ -9,6 +9,7 @@ Type or paste any text, choose a voice, an accent and a feeling, then listen and
 - ✨ **Voices with feelings:** cheerful, sad, excited, calm, serious, angry, whispering, storyteller… or describe your own ("like a tired teacher on Friday"). Add one or both **free** keys in the app's Settings page:
   - **Fish Audio:** no daily limit (fair use), plus a huge library of voices, including **Vietnamese-, Chinese-, Japanese- and Korean-accented English**.
   - **Google Gemini:** any voice in any accent, up to Google's free daily limit (the app uses several Google models to get you more).
+- 🐱 **Cat mode:** turn any voice into a **Cat voice** or a tiny **Kitten voice**, or choose **Pure meow** to turn every word into a meow. The meows show the feeling: happy chirps, sad mews, angry hisses, calm purrs… It works with every voice, even the free ones, and needs no internet.
 - 🐢 **Speed control** from very slow (great for beginners and dictation) to fast.
 - 📚 **Library:** every speech is saved. Search by words, feeling, voice, accent or tag (like "Unit 5"), then replay, download or reuse the text.
 
@@ -78,6 +79,7 @@ The IELTS Listening test mostly uses **British, Australian, New Zealand, America
 1. **Write your text**, or click an example to try it out.
 2. **Choose a voice:** pick an accent (IELTS accents, more accents, or Asian accents) and, if you like, female or male. ⭐ marks our favourites.
 3. **Choose a feeling.** The cat shows you the mood! Free voices use Neutral. Voices marked ✨ Tones can use every feeling, or you can type your own.
+   Want something fun? Pick a **🐱 Cat mode** under the feelings.
 4. **Choose a speed** and, if you like, add **tags** such as `Unit 5, listening`.
 5. Press **🐾 Read it aloud!** The audio plays straight away. Click **⬇️ Download MP3** to save it for your slides, Google Classroom or WhatsApp.
 

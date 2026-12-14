@@ -17,6 +17,10 @@ def init_db(database_path):
     Path(database_path).parent.mkdir(parents=True, exist_ok=True)
     with connect(database_path) as connection:
         connection.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
+        # Libraries made with an older version of the app: add new columns.
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(speeches)")}
+        if "effect" not in columns:
+            connection.execute("ALTER TABLE speeches ADD COLUMN effect TEXT NOT NULL DEFAULT 'none'")
 
 
 def clean_tags(raw):

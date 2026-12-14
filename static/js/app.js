@@ -17,6 +17,7 @@ const state = {
   voiceKey: "",
   tone: "neutral",
   speed: 1,
+  effect: "none",
   geminiReady: false,  // true when any voice with feelings is ready
   kokoroReady: false,
 };
@@ -152,7 +153,8 @@ function renderTones() {
     toneCat.dataset.breed = voice.breed;
     window.Cats.fillCats(toneCat.parentElement);
   }
-  const canFeel = voice && voice.tones.length > 1;
+  const catMode = state.effect !== "none";
+  const canFeel = voice && (voice.tones.length > 1 || catMode);
   document.querySelectorAll("#tone-grid .tone").forEach((b) => {
     b.disabled = !canFeel && b.dataset.tone !== "neutral";
   });
@@ -163,7 +165,11 @@ function renderTones() {
     setMood("neutral");
   }
   let note = "";
-  if (voice && !canFeel) {
+  if (catMode) {
+    note = state.effect === "meow"
+      ? "🐾 Pure meow: every word becomes a meow, and the meows show the feeling. Great for guessing games!"
+      : "😺 The voice sounds like a cat, and the meows at the start and end show the feeling.";
+  } else if (voice && !canFeel) {
     note = state.geminiReady
       ? "Free voices always speak in a natural, neutral way. For feelings, choose a voice with ✨ Tones."
       : `Free voices always speak in a natural, neutral way. Want feelings? Add a free Fish Audio or Google key in <a href="${settingsUrl}">Settings</a> to unlock ✨ tone voices.`;
@@ -190,7 +196,9 @@ function renderSummary() {
   const tone = chosenTone();
   const toneText = TONES[tone] ? `${TONES[tone].emoji} ${TONES[tone].label}` : `✏️ “${tone || "…"}”`;
   const speedText = document.querySelector("#speed-pills .on").textContent;
-  $("summary").textContent = `${voice.name} · ${ACCENTS[state.accent]} · ${toneText} · ${speedText}`;
+  const effect = document.querySelector("#effect-pills .on");
+  const catText = state.effect !== "none" ? ` · ${effect.textContent.trim()}` : "";
+  $("summary").textContent = `${voice.name} · ${ACCENTS[state.accent]} · ${toneText} · ${speedText}${catText}`;
   const waiting = voice.provider === "kokoro" && !state.kokoroReady;
   button.disabled = waiting;
   if (waiting) $("summary").textContent = "⏳ Free voices are still getting ready, almost there…";
@@ -266,6 +274,7 @@ async function speak(event) {
         tone,
         speed: state.speed,
         tags: $("tags").value,
+        effect: state.effect,
       }),
     });
     const data = await response.json();
@@ -314,6 +323,15 @@ $("tone-grid").addEventListener("click", (e) => {
   renderSummary();
 });
 $("custom-tone-text").addEventListener("input", renderSummary);
+
+$("effect-pills").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-effect]");
+  if (!b) return;
+  setOn($("effect-pills"), b);
+  state.effect = b.dataset.effect;
+  renderTones();
+  if (state.effect !== "none") setMood("excited");
+});
 
 $("speed-pills").addEventListener("click", (e) => {
   const b = e.target.closest("[data-speed]");

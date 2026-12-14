@@ -18,7 +18,8 @@ from providers import (ACCENT_GROUPS, ACCENTS, TONES, FishProvider, GeminiProvid
                        ProviderError, build_providers)
 from services.search_service import SearchService
 from services.settings_store import SettingsStore
-from services.speech_service import SpeechService, accent_label, tone_label
+from services import cat_voice
+from services.speech_service import SpeechService, accent_label, effect_label, tone_label
 
 
 def create_app(config=Config, providers=None, start_downloads=True):
@@ -38,7 +39,7 @@ def create_app(config=Config, providers=None, start_downloads=True):
     @app.context_processor
     def helpers():
         return {"accents": ACCENTS, "accent_groups": ACCENT_GROUPS, "tones": TONES,
-                "breeds": speech.breeds(), "tone_label": tone_label,
+                "breeds": speech.breeds(), "effects": cat_voice.EFFECTS, "effect_label": effect_label, "tone_label": tone_label,
                 "accent_label": accent_label}
 
     # ---------- Pages ----------
@@ -111,6 +112,7 @@ def create_app(config=Config, providers=None, start_downloads=True):
                 tone=data.get("tone", "neutral"),
                 speed=data.get("speed", 1.0),
                 tags=data.get("tags", ""),
+                effect=data.get("effect", "none"),
             )
         except ProviderError as exc:
             return jsonify({"error": str(exc)}), 400
@@ -211,7 +213,8 @@ def create_app(config=Config, providers=None, start_downloads=True):
         first_words = "_".join(saved["text"].split()[:5])
         safe = "".join(c for c in first_words if c.isalnum() or c in "_-")[:40] or "speech"
         tone = "".join(c for c in saved["tone"] if c.isalnum())[:15] or "tone"
-        nice_name = f"{speech_id:04d}_{safe}_{saved['voice_name']}_{tone}.mp3"
+        cat = f"_{saved['effect']}" if saved.get("effect", "none") != "none" else ""
+        nice_name = f"{speech_id:04d}_{safe}_{saved['voice_name']}_{tone}{cat}.mp3"
         return send_from_directory(
             config.AUDIO_DIR, saved["audio_file"], as_attachment=True, download_name=nice_name
         )

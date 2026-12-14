@@ -62,6 +62,7 @@
         <span class="badge">🗣️ {{ s.voice_name }}</span>
         <span class="badge">{{ accent_label(s.accent) }}</span>
         <span class="badge tones">{{ tone_label(s.tone) }}</span>
+        {% if effect_label(s.effect) %}<span class="badge tones">{{ effect_label(s.effect) }}</span>{% endif %}
         {% if s.speed != 1 %}<span class="badge">⏱️ {{ s.speed }}×</span>{% endif %}
         <span class="badge">📅 {{ s.created_at[:16] }}</span>
         {% if s.tags %}{% for t in s.tags.split(', ') %}<span class="badge free">🏷️ {{ t }}</span>{% endfor %}{% endif %}

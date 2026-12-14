@@ -5,6 +5,7 @@ from datetime import datetime
 
 from database.db import clean_tags, connect, set_tags
 from providers import ACCENTS, TONES, ProviderError
+from services import cat_voice
 
 # Must match the breed names in static/js/cats.js. Voices get breeds in turn,
 # so voices next to each other always look different.
@@ -43,7 +44,8 @@ class SpeechService:
                     return provider, voice
         raise ProviderError("Please choose a voice first. 🐱")
 
-    def create_speech(self, text, voice_key, accent="", tone="neutral", speed=1.0, tags=""):
+    def create_speech(self, text, voice_key, accent="", tone="neutral", speed=1.0, tags="",
+                      effect="none"):
         text = (text or "").strip()
         if not text:
             raise ProviderError("Please type some text first. 🐱")
@@ -68,13 +70,25 @@ class SpeechService:
 
         accent = accent if accent in voice.accents else voice.accents[0]
         tone = (tone or "neutral").strip()[:120]
+        effect = effect if effect in cat_voice.EFFECTS else "none"
+        voice_tone = tone
         if tone not in voice.tones and not (voice.custom_tone and tone):
-            raise ProviderError(
-                f"{voice.name} can only speak in a neutral tone. "
-                "Pick a ✨ tone voice to use feelings."
-            )
+            if effect == "none":
+                raise ProviderError(
+                    f"{voice.name} can only speak in a neutral tone. "
+                    "Pick a ✨ tone voice to use feelings, or try a 🐱 cat voice!"
+                )
+            voice_tone = "neutral"  # the meows show the feeling instead
 
-        audio = provider.synthesize(text, voice, accent, tone, speed)
+        if effect == "meow":
+            audio = cat_voice.apply_effect("meow", None, text, tone, speed)  # no voice needed
+        else:
+            audio = provider.synthesize(text, voice, accent, voice_tone, speed)
+            if effect != "none":
+                try:
+                    audio = cat_voice.apply_effect(effect, audio, text, tone, speed)
+                except Exception as error:
+                    raise ProviderError(f"The cat voice didn't work this time. ({error})") from error
 
         file_name = f"{uuid.uuid4().hex}.mp3"
         (self.config.AUDIO_DIR / file_name).write_bytes(audio)
@@ -84,10 +98,10 @@ class SpeechService:
             cursor = connection.execute(
                 """INSERT INTO speeches
                    (text, provider, voice_id, voice_name, gender, accent, tone,
-                    speed, audio_file, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    speed, effect, audio_file, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (text, provider.key, voice.id, voice.name, voice.gender,
-                 accent, tone, speed, file_name, created_at),
+                 accent, tone, speed, effect, file_name, created_at),
             )
             speech_id = cursor.lastrowid
             set_tags(connection, speech_id, clean_tags(tags))
@@ -97,6 +111,11 @@ class SpeechService:
 def tone_label(tone):
     info = TONES.get(tone)
     return f"{info['emoji']} {info['label']}" if info else f"✏️ {tone}"
+
+
+def effect_label(effect):
+    info = cat_voice.EFFECTS.get(effect)
+    return f"{info['emoji']} {info['label']}" if info and effect != "none" else ""
 
 
 def accent_label(accent):

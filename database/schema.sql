@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS speeches (
     accent      TEXT    NOT NULL,   -- "en-US", "en-GB" or "en-AU"
     tone        TEXT    NOT NULL,   -- e.g. "cheerful"
     speed       REAL    NOT NULL DEFAULT 1.0,
+    effect      TEXT    NOT NULL DEFAULT 'none',  -- cat voices: "cat", "kitten", "meow"
     audio_file  TEXT    NOT NULL,   -- file name inside data/audio/
     created_at  TEXT    NOT NULL    -- date and time, e.g. "2026-12-14 15:30:00"
 );

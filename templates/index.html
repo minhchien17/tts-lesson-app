@@ -86,6 +86,14 @@
                  placeholder="e.g. like a tired teacher on a Friday afternoon">
         </div>
         <p class="tone-note" id="tone-note"></p>
+        <div class="cat-mode">
+          <div class="group-label">🐱 Cat mode</div>
+          <div class="pills" id="effect-pills">
+            {% for key, e in effects.items() %}
+              <button type="button" class="pill {{ 'on' if key == 'none' }}" data-effect="{{ key }}">{{ e.emoji }} {{ e.label }}</button>
+            {% endfor %}
+          </div>
+        </div>
       </div>
     </div>
   </section>
