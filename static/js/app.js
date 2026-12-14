@@ -1,81 +1,248 @@
-// Runs the "Make audio" page.
+// The "Make audio" page.
 
 const $ = (id) => document.getElementById(id);
-let allVoices = [];
+const { tones: TONES, accents: ACCENTS, settingsUrl } = window.APP;
 
-// Tones teachers use most are listed first.
-const FAVOURITE_TONES = ["neutral", "cheerful", "serious", "excited", "calm", "sad",
-                         "friendly", "angry", "hopeful", "whispering"];
+const EXAMPLES = {
+  greeting: "Good morning, everyone! Welcome back to class. Today we're going to learn how to talk about our hobbies. Are you ready? Let's begin!",
+  weather: "Here is the weather forecast for tomorrow. In the morning, it will be cloudy with a chance of light rain. In the afternoon, the sun will come out, and temperatures will reach twenty-two degrees. Don't forget your umbrella!",
+  dialogue: "Once upon a time, there was a little cat called Milo. Milo loved the rain. Every morning, he sat by the window and watched the drops race down the glass. \"One day,\" he said, \"I will go outside and catch one.\"",
+  minimal: "ship. sheep. ship. sheep.\n\nbit. beat. bit. beat.\n\nfull. fool. full. fool.",
+};
 
-function prettyTone(tone) {
-  const words = tone.replace(/[-_]/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+const state = {
+  voices: [],
+  accent: document.querySelector("#accent-pills .on").dataset.accent,
+  gender: "",
+  voiceKey: "",
+  tone: "neutral",
+  speed: 1,
+  geminiReady: false,
+  kokoroReady: false,
+};
+
+// ---------- Small helpers ----------
+
+function setOn(container, button) {
+  container.querySelectorAll(".on").forEach((b) => b.classList.remove("on"));
+  button.classList.add("on");
 }
 
 function showMessage(text, kind) {
   const box = $("message");
-  box.textContent = text;
-  box.className = "alert " + (kind || "");
+  box.innerHTML = text;
+  box.className = "alert " + (kind || "info");
   box.hidden = !text;
 }
 
-function fillSpeakers() {
-  const gender = $("gender").value;
-  const accent = $("accent").value;
-  const matches = allVoices.filter((v) => v.gender === gender && v.accent === accent);
-  const select = $("voice");
-  select.innerHTML = "";
-  for (const v of matches) {
-    const option = document.createElement("option");
-    option.value = v.id;
-    const extra = v.tones.length > 1 ? ` (${v.tones.length} tones)` : " (neutral only)";
-    option.textContent = v.name + extra;
-    select.appendChild(option);
-  }
-  $("speak-button").disabled = matches.length === 0;
-  $("voice-hint").textContent = matches.length === 0
-    ? "No voice matches this choice. Try another accent or voice."
-    : "";
-  fillTones();
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
 }
 
-function fillTones() {
-  const voice = allVoices.find((v) => v.id === $("voice").value);
-  const select = $("tone");
-  const previous = select.value;
-  select.innerHTML = "";
-  if (!voice) return;
-  const tones = [...voice.tones].sort((a, b) => {
-    const ia = FAVOURITE_TONES.indexOf(a), ib = FAVOURITE_TONES.indexOf(b);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+function currentVoice() {
+  return state.voices.find((v) => v.key === state.voiceKey);
+}
+
+function moodFor(tone) {
+  return TONES[tone] ? tone : "cheerful";
+}
+
+function setMood(tone) {
+  const cat = $("tone-cat");
+  cat.dataset.cat = moodFor(tone);
+  window.Cats.fillCats(cat.parentElement);
+  cat.classList.remove("bump");
+  void cat.offsetWidth; // restart the little animation
+  cat.classList.add("bump");
+  const mascot = $("mascot");
+  mascot.dataset.cat = moodFor(tone);
+  window.Cats.fillCats(mascot.parentElement);
+}
+
+// ---------- Voices ----------
+
+function voiceCard(v) {
+  const cat = window.Cats.catFor(v.name);
+  const locked = !v.ready && v.provider === "gemini";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "voice" + (v.key === state.voiceKey ? " selected" : "") + (locked ? " locked" : "");
+  btn.dataset.key = v.key;
+  btn.title = locked ? "Add your free Google key in Settings to use this voice" : v.description;
+  const kind = v.tones.length > 1
+    ? '<span class="badge tones">✨ Tones</span>'
+    : '<span class="badge free">Free · offline</span>';
+  btn.innerHTML = `
+    ${v.recommended ? '<span class="star">⭐</span>' : ""}
+    ${locked ? '<span class="lock">🔒</span>' : ""}
+    <span class="avatar">${window.Cats.makeCat({ fur: cat.fur, accessory: cat.accessory })}</span>
+    <span class="name">${escapeHtml(v.name)}</span>
+    <span class="desc">${escapeHtml(v.description)}</span>
+    <span class="tags"><span class="badge">${v.gender === "Female" ? "♀ Female" : "♂ Male"}</span>${kind}</span>`;
+  btn.addEventListener("click", () => {
+    if (locked) {
+      showMessage(`🔒 <b>${escapeHtml(v.name)}</b> is a ✨ tone voice from Google. Add your free Google key on the <a href="${settingsUrl}">Settings page</a> to unlock it (it takes about 2 minutes).`, "info");
+      return;
+    }
+    showMessage("");
+    state.voiceKey = v.key;
+    renderVoices();
   });
-  for (const tone of tones) {
-    const option = document.createElement("option");
-    option.value = tone;
-    option.textContent = prettyTone(tone);
-    select.appendChild(option);
+  return btn;
+}
+
+function unlockCard(count) {
+  const a = document.createElement("a");
+  a.className = "voice unlock";
+  a.href = settingsUrl;
+  a.innerHTML = `
+    <span class="avatar">${window.Cats.makeCat({ fur: "lilac", mood: "excited", accessory: "bow" })}</span>
+    <span class="name">+${count} voices with feelings</span>
+    <span class="desc">Cheerful, sad, excited… and Australian too!</span>
+    <span class="tags"><span class="badge tones">✨ Unlock free</span></span>`;
+  return a;
+}
+
+function renderVoices() {
+  const list = state.voices
+    .filter((v) => v.accents.includes(state.accent))
+    .filter((v) => !state.gender || v.gender === state.gender)
+    .sort((a, b) =>
+      (b.provider !== "gemini" || b.ready) - (a.provider !== "gemini" || a.ready) ||
+      b.recommended - a.recommended);
+
+  // Keep the chosen voice if it's still in the list, otherwise pick the first usable one.
+  const usable = list.filter((v) => !(v.provider === "gemini" && !v.ready));
+  if (!usable.some((v) => v.key === state.voiceKey)) {
+    state.voiceKey = usable.length ? usable[0].key : "";
   }
-  if (tones.includes(previous)) select.value = previous;
+
+  const grid = $("voice-grid");
+  grid.innerHTML = "";
+  usable.forEach((v) => grid.appendChild(voiceCard(v)));
+  const locked = list.length - usable.length;
+  if (locked && usable.length) grid.appendChild(unlockCard(locked));
+
+  const empty = $("voice-empty");
+  empty.hidden = list.length > 0;
+  if (!list.length) {
+    $("voice-empty-text").textContent = "No voice matches. Try another accent or choose “Everyone”.";
+  }
+  if (list.length && !usable.length) {
+    empty.hidden = false;
+    $("voice-empty-text").innerHTML = `<b>${ACCENTS[state.accent]} voices come with the free Google key.</b><br>It takes about 2 minutes to get one. <a href="${settingsUrl}">Go to Settings →</a>`;
+  }
+  renderTones();
+}
+
+// ---------- Tones ----------
+
+function renderTones() {
+  const voice = currentVoice();
+  const canFeel = voice && voice.tones.length > 1;
+  document.querySelectorAll("#tone-grid .tone").forEach((b) => {
+    b.disabled = !canFeel && b.dataset.tone !== "neutral";
+  });
+  if (!canFeel && state.tone !== "neutral") {
+    state.tone = "neutral";
+    setOn($("tone-grid"), document.querySelector('[data-tone="neutral"]'));
+    $("custom-tone").hidden = true;
+    setMood("neutral");
+  }
+  let note = "";
+  if (voice && !canFeel) {
+    note = state.geminiReady
+      ? "Free voices always speak in a natural, neutral way. For feelings, choose a voice with ✨ Tones."
+      : `Free voices always speak in a natural, neutral way. Want feelings? Add a free Google key in <a href="${settingsUrl}">Settings</a> to unlock ✨ tone voices.`;
+  }
+  $("tone-note").innerHTML = note;
+  renderSummary();
+}
+
+function chosenTone() {
+  if (state.tone === "custom") return $("custom-tone-text").value.trim();
+  return state.tone;
+}
+
+// ---------- Summary and button ----------
+
+function renderSummary() {
+  const voice = currentVoice();
+  const button = $("speak-button");
+  if (!voice) {
+    $("summary").textContent = "Choose a voice to continue.";
+    button.disabled = true;
+    return;
+  }
+  const tone = chosenTone();
+  const toneText = TONES[tone] ? `${TONES[tone].emoji} ${TONES[tone].label}` : `✏️ “${tone || "…"}”`;
+  const speedText = document.querySelector("#speed-pills .on").textContent;
+  $("summary").textContent = `${voice.name} · ${ACCENTS[state.accent]} · ${toneText} · ${speedText}`;
+  const waiting = voice.provider === "kokoro" && !state.kokoroReady;
+  button.disabled = waiting;
+  if (waiting) $("summary").textContent = "⏳ Free voices are still getting ready, almost there…";
+}
+
+// ---------- Getting the free voices ready ----------
+
+async function pollStatus() {
+  try {
+    const status = await (await fetch("/api/status")).json();
+    const k = status.kokoro;
+    state.geminiReady = status.gemini;
+    const wasReady = state.kokoroReady;
+    state.kokoroReady = k.state === "ready";
+    $("setup-banner").hidden = state.kokoroReady;
+    $("setup-progress").style.width = (k.progress || 0) + "%";
+    $("retry-download").hidden = k.state !== "error";
+    if (k.state === "error") {
+      $("setup-title").textContent = "Oh no, the free voices couldn't download 😿";
+      $("setup-note").textContent = k.error;
+    } else if (!state.kokoroReady) {
+      $("setup-title").textContent = `Getting the free voices ready (first time only): ${k.progress || 0}%`;
+      setTimeout(pollStatus, 1500);
+    }
+    if (state.kokoroReady && !wasReady) {
+      state.voices.forEach((v) => { if (v.provider === "kokoro") v.ready = true; });
+      renderSummary();
+    }
+  } catch {
+    setTimeout(pollStatus, 3000);
+  }
 }
 
 async function loadVoices() {
   try {
-    const response = await fetch("/api/voices");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load voices.");
-    allVoices = data;
-    fillSpeakers();
-  } catch (error) {
-    showMessage(error.message, "error");
-    $("speak-button").disabled = true;
+    state.voices = await (await fetch("/api/voices")).json();
+    state.kokoroReady = state.voices.some((v) => v.provider === "kokoro" && v.ready);
+    state.geminiReady = state.voices.some((v) => v.provider === "gemini" && v.ready);
+    renderVoices();
+  } catch {
+    showMessage("😿 Couldn't load the voices. Is the Lesson Voices window still open?", "error");
   }
 }
 
+// ---------- Speak! ----------
+
 async function speak(event) {
   event.preventDefault();
+  const voice = currentVoice();
+  const tone = chosenTone();
+  if (!$("text").value.trim()) {
+    showMessage("🐱 Please type some text first (or try an example).", "error");
+    $("text").focus();
+    return;
+  }
+  if (state.tone === "custom" && !tone) {
+    showMessage("✏️ Describe your own feeling first, or pick one of the buttons.", "error");
+    $("custom-tone-text").focus();
+    return;
+  }
   const button = $("speak-button");
   button.disabled = true;
-  button.textContent = "⏳ Making audio...";
+  button.innerHTML = 'Reading <span class="paws"><span>🐾</span><span>🐾</span><span>🐾</span></span>';
   showMessage("");
   try {
     const response = await fetch("/api/speak", {
@@ -83,36 +250,94 @@ async function speak(event) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: $("text").value,
-        voice_id: $("voice").value,
-        tone: $("tone").value,
-        speed: parseFloat($("speed").value),
+        voice: state.voiceKey,
+        accent: state.accent,
+        tone,
+        speed: state.speed,
         tags: $("tags").value,
       }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Something went wrong.");
+    const cat = window.Cats.catFor(voice.name);
+    $("result-cat").innerHTML = window.Cats.makeCat({ fur: cat.fur, accessory: cat.accessory, mood: moodFor(tone) });
     $("player").src = data.audio_url;
     $("download").href = data.download_url;
     $("result").hidden = false;
+    $("result").scrollIntoView({ behavior: "smooth", block: "center" });
     $("player").play().catch(() => {});
-    showMessage("Saved! You can find it again under “My speeches”.", "success");
   } catch (error) {
-    showMessage(error.message, "error");
+    showMessage("😿 " + escapeHtml(error.message).replace("Settings page", `<a href="${settingsUrl}">Settings page</a>`), "error");
   } finally {
-    button.disabled = false;
-    button.textContent = "▶ Make audio";
+    button.innerHTML = "🐾 Read it aloud!";
+    renderSummary();
   }
 }
 
-$("gender").addEventListener("change", fillSpeakers);
-$("accent").addEventListener("change", fillSpeakers);
-$("voice").addEventListener("change", fillTones);
-$("speed").addEventListener("input", () => {
-  $("speed-value").textContent = parseFloat($("speed").value).toFixed(2) + "×";
+// ---------- Wire up the buttons ----------
+
+$("accent-pills").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-accent]");
+  if (!b) return;
+  setOn($("accent-pills"), b);
+  state.accent = b.dataset.accent;
+  renderVoices();
 });
+
+$("gender-pills").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-gender]");
+  if (!b) return;
+  setOn($("gender-pills"), b);
+  state.gender = b.dataset.gender;
+  renderVoices();
+});
+
+$("tone-grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tone]");
+  if (!b || b.disabled) return;
+  setOn($("tone-grid"), b);
+  state.tone = b.dataset.tone;
+  $("custom-tone").hidden = state.tone !== "custom";
+  if (state.tone === "custom") $("custom-tone-text").focus();
+  setMood(state.tone);
+  renderSummary();
+});
+$("custom-tone-text").addEventListener("input", renderSummary);
+
+$("speed-pills").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-speed]");
+  if (!b) return;
+  setOn($("speed-pills"), b);
+  state.speed = parseFloat(b.dataset.speed);
+  renderSummary();
+});
+
+document.querySelectorAll("[data-example]").forEach((b) =>
+  b.addEventListener("click", () => {
+    $("text").value = EXAMPLES[b.dataset.example];
+    $("text").dispatchEvent(new Event("input"));
+  }));
+
 $("text").addEventListener("input", () => {
-  $("char-count").textContent = $("text").value.length;
+  const n = $("text").value.length;
+  $("counter").textContent = `${n} / ${window.APP.maxLength}`;
+  $("counter").classList.toggle("warn", n > window.APP.maxLength * 0.9);
 });
+
+$("retry-download").addEventListener("click", async () => {
+  await fetch("/api/retry-download", { method: "POST" });
+  $("retry-download").hidden = true;
+  setTimeout(pollStatus, 500);
+});
+
 $("speak-form").addEventListener("submit", speak);
 
-loadVoices();
+// Text sent here from "Use text again" in the library
+const reused = sessionStorage.getItem("lv-text");
+if (reused) {
+  sessionStorage.removeItem("lv-text");
+  $("text").value = reused;
+  $("text").dispatchEvent(new Event("input"));
+}
+
+loadVoices().then(pollStatus);

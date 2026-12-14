@@ -1,69 +1,137 @@
 {% extends "base.html" %}
+{% block title %}Make audio{% endblock %}
 {% block content %}
-{% if setup_error %}
-  <div class="alert error">
-    <strong>Setup problem:</strong> {{ setup_error }}
-    <br>See the README, step 3, to add your key to the <code>.env</code> file.
+
+<section class="hero">
+  <div class="mascot" id="mascot" data-cat="cheerful" data-fur="ginger" data-accessory="headphones"></div>
+  <div class="bubble">
+    <h1>Hi! What shall I read today?</h1>
+    <p>Type your text, pick a voice and a feeling, then press the big button. Everything you make is saved in <a href="{{ url_for('library') }}">My library</a>.</p>
   </div>
-{% else %}
-  <p class="muted">Voice service: {{ provider_label }}</p>
-{% endif %}
+</section>
 
-<form id="speak-form" class="card">
-  <label for="text">Text</label>
-  <textarea id="text" rows="8" maxlength="{{ max_length }}"
-            placeholder="Type or paste your text here..."></textarea>
-  <div class="counter"><span id="char-count">0</span> / {{ max_length }} characters</div>
+<div id="setup-banner" class="card setup-banner" hidden>
+  <div class="avatar" data-cat="excited" data-fur="grey" data-accessory="scarf"></div>
+  <div class="grow">
+    <strong id="setup-title">Getting the free voices ready (first time only)</strong>
+    <div class="progress"><span id="setup-progress"></span></div>
+    <small id="setup-note" class="muted">This is about 200 MB and only happens once. You can write your text while you wait.</small>
+  </div>
+  <button type="button" id="retry-download" class="ghost small" hidden>Try again</button>
+</div>
 
-  <div class="grid">
+<form id="speak-form" autocomplete="off">
+
+  <!-- Step 1 -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">1</span><h2>Write your text</h2></div>
+    <textarea id="text" aria-label="Your text" maxlength="{{ max_length }}" placeholder="Type or paste your text here…"></textarea>
+    <div class="text-tools">
+      <div class="pills">
+        <span class="counter">Try an example:</span>
+        <button type="button" class="pill example" data-example="greeting">👋 Greeting</button>
+        <button type="button" class="pill example" data-example="weather">⛅ Weather</button>
+        <button type="button" class="pill example" data-example="dialogue">💬 Story</button>
+        <button type="button" class="pill example" data-example="minimal">🔤 Word list</button>
+      </div>
+      <span class="counter" id="counter">0 / {{ max_length }}</span>
+    </div>
+  </section>
+
+  <!-- Step 2 -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">2</span><h2>Choose a voice</h2>
+      <span class="hint">⭐ = our favourites</span></div>
+    <div class="filters">
+      <div>
+        <div class="group-label">Accent</div>
+        <div class="pills" id="accent-pills">
+          {% for code, name in accents.items() %}
+            <button type="button" class="pill {{ 'on' if loop.first }}" data-accent="{{ code }}">{{ name }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <div class="group-label">Voice</div>
+        <div class="pills" id="gender-pills">
+          <button type="button" class="pill on" data-gender="">Everyone</button>
+          <button type="button" class="pill" data-gender="Female">Female</button>
+          <button type="button" class="pill" data-gender="Male">Male</button>
+        </div>
+      </div>
+    </div>
+    <div class="voice-grid" id="voice-grid"><span class="paws"><span>🐾</span><span>🐾</span><span>🐾</span></span></div>
+    <div class="empty" id="voice-empty" hidden>
+      <div class="avatar" data-cat="nervous" data-fur="cream"></div>
+      <div id="voice-empty-text"></div>
+    </div>
+  </section>
+
+  <!-- Step 3 -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">3</span><h2>Choose a feeling</h2></div>
+    <div class="tone-layout">
+      <div class="tone-cat" id="tone-cat" data-cat="neutral" data-fur="lilac" data-accessory="bow"></div>
+      <div>
+        <div class="tone-grid" id="tone-grid">
+          {% for key, tone in tones.items() %}
+            <button type="button" class="tone {{ 'on' if key == 'neutral' }}" data-tone="{{ key }}">{{ tone.emoji }} {{ tone.label }}</button>
+          {% endfor %}
+          <button type="button" class="tone" data-tone="custom">✏️ My own…</button>
+        </div>
+        <div class="custom-tone" id="custom-tone" hidden>
+          <input type="text" id="custom-tone-text" maxlength="120"
+                 placeholder="e.g. like a tired teacher on a Friday afternoon">
+        </div>
+        <p class="tone-note" id="tone-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 4 -->
+  <section class="card two-col">
     <div>
-      <label for="gender">Voice</label>
-      <select id="gender">
-        <option value="Female">Female</option>
-        <option value="Male">Male</option>
-      </select>
+      <div class="step-title"><span class="step-num">4</span><h2>Speed</h2></div>
+      <div class="pills" id="speed-pills">
+        <button type="button" class="pill" data-speed="0.7">🐢 Very slow</button>
+        <button type="button" class="pill" data-speed="0.85">🐌 Slow</button>
+        <button type="button" class="pill on" data-speed="1">🐈 Normal</button>
+        <button type="button" class="pill" data-speed="1.15">🐇 Fast</button>
+      </div>
     </div>
     <div>
-      <label for="accent">Accent</label>
-      <select id="accent">
-        {% for code, name in accents.items() %}
-          <option value="{{ code }}">{{ name }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div>
-      <label for="voice">Speaker</label>
-      <select id="voice"></select>
-    </div>
-    <div>
-      <label for="tone">Tone</label>
-      <select id="tone"></select>
-    </div>
-    <div>
-      <label for="speed">Speed: <span id="speed-value">1.0×</span></label>
-      <input type="range" id="speed" min="0.5" max="1.5" step="0.05" value="1">
-    </div>
-    <div>
-      <label for="tags">Tags (comma separated)</label>
+      <div class="step-title"><span class="step-num">5</span><h2>Tags <small class="muted">(optional)</small></h2></div>
       <input type="text" id="tags" list="tag-list" placeholder="e.g. Unit 5, listening">
-      <datalist id="tag-list">
-        {% for tag in tags %}<option value="{{ tag }}">{% endfor %}
-      </datalist>
+      <datalist id="tag-list">{% for tag in tags %}<option value="{{ tag }}">{% endfor %}</datalist>
     </div>
-  </div>
-  <p id="voice-hint" class="muted small"></p>
+  </section>
 
-  <button type="submit" id="speak-button">▶ Make audio</button>
+  <div class="go">
+    <button type="submit" class="big-button" id="speak-button">🐾 Read it aloud!</button>
+    <div class="note" id="summary"></div>
+  </div>
 </form>
 
 <div id="message" class="alert" hidden></div>
 
-<div id="result" class="card" hidden>
-  <audio id="player" controls></audio>
-  <a id="download" class="button secondary" href="#">⬇ Download</a>
-</div>
+<section id="result" class="card result" hidden>
+  <div class="avatar" id="result-cat"></div>
+  <div class="body">
+    <h3>Here it is! 🎉 <small class="muted">Saved to your library.</small></h3>
+    <audio id="player" controls></audio>
+  </div>
+  <a id="download" class="button" href="#">⬇️ Download MP3</a>
+</section>
 {% endblock %}
 
 {% block scripts %}
+<script>
+  window.APP = {
+    maxLength: {{ max_length }},
+    tones: {{ tones | tojson }},
+    accents: {{ accents | tojson }},
+    settingsUrl: "{{ url_for('settings_page') }}",
+  };
+</script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% endblock %}

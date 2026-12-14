@@ -1,25 +1,27 @@
 """
-The list of voice services the app knows about.
+The voice services the app knows about.
 
-To add a new service, import it here and add one line to build_provider().
+To add a new service, import it here and add it in build_providers().
 """
 
-from .base import ACCENTS, BaseProvider, ProviderError, Voice
-from .azure_provider import AzureProvider
+from .base import ACCENTS, TONES, BaseProvider, ProviderError, Voice
 from .demo_provider import DemoProvider
+from .gemini_provider import GeminiProvider
+from .kokoro_provider import KokoroProvider
 
 
-def build_provider(config):
-    """Create the voice service chosen in the .env file (TTS_PROVIDER)."""
-    name = config.TTS_PROVIDER
-    if name == "azure":
-        return AzureProvider(config.AZURE_SPEECH_KEY, config.AZURE_SPEECH_REGION)
-    if name == "demo":
-        return DemoProvider()
+def build_providers(config, settings):
+    """Return every voice service, in the order they appear in the app."""
+    providers = [
+        KokoroProvider(config.MODELS_DIR),
+        GeminiProvider(settings.get("gemini_api_key") or config.GEMINI_API_KEY),
+    ]
+    if config.DEMO_MODE:
+        providers.append(DemoProvider())
     # Add new services here, for example:
-    # if name == "google":
-    #     return GoogleProvider(config.GOOGLE_API_KEY)
-    raise ProviderError(f"Unknown TTS_PROVIDER '{name}'. Use 'azure' or 'demo'.")
+    # providers.append(ElevenLabsProvider(settings.get("elevenlabs_api_key")))
+    return {provider.key: provider for provider in providers}
 
 
-__all__ = ["ACCENTS", "BaseProvider", "ProviderError", "Voice", "build_provider"]
+__all__ = ["ACCENTS", "TONES", "BaseProvider", "ProviderError", "Voice", "build_providers",
+           "DemoProvider", "GeminiProvider", "KokoroProvider"]

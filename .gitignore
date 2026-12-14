@@ -14,3 +14,6 @@ __pycache__/
 # System files
 .DS_Store
 Thumbs.db
+
+# uv works out the right versions for each computer
+uv.lock

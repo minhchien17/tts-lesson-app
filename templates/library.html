@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}My library{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="mascot" data-cat="story" data-fur="brown" data-accessory="bowtie"></div>
+  <div class="bubble">
+    <h1>Your library</h1>
+    <p>Every speech you make lives here. Search, replay, download or tag them, for example “Unit 5”.</p>
+  </div>
+</section>
+
+<form method="get" class="card" id="search-form">
+  <div class="searchbar">
+    <input type="text" name="words" value="{{ filters.words }}" placeholder="🔍 Search for words in your texts…" aria-label="Search words">
+    <button type="submit">Search</button>
+    {% if any_filter %}<a href="{{ url_for('library') }}" class="button ghost">Clear</a>{% endif %}
+  </div>
+  <div class="search-filters">
+    <select name="tone" aria-label="Feeling" onchange="this.form.submit()">
+      <option value="">Any feeling</option>
+      {% for tone in options.tones %}
+        <option value="{{ tone }}" {{ 'selected' if tone == filters.tone }}>{{ tone_label(tone) }}</option>
+      {% endfor %}
+    </select>
+    <select name="voice" aria-label="Voice" onchange="this.form.submit()">
+      <option value="">Any voice</option>
+      {% for v in options.voices %}
+        <option value="{{ v.voice_key }}" {{ 'selected' if v.voice_key == filters.voice }}>{{ v.voice_name }}</option>
+      {% endfor %}
+    </select>
+    <select name="accent" aria-label="Accent" onchange="this.form.submit()">
+      <option value="">Any accent</option>
+      {% for code, name in accents.items() %}
+        <option value="{{ code }}" {{ 'selected' if code == filters.accent }}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <input type="hidden" name="tag" value="{{ filters.tag }}">
+  {% if options.tags %}
+  <div class="tag-cloud">
+    <span class="muted" style="font-weight:800">🏷️ Tags:</span>
+    {% for tag in options.tags %}
+      {% set args = dict(filters) %}{% set _ = args.update(tag='' if tag == filters.tag else tag) %}
+      <a class="tag-chip {{ 'on' if tag == filters.tag }}" href="{{ url_for('library', **args) }}">{{ tag }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</form>
+
+<div class="results-head">
+  <span>{{ speeches|length }} speech{{ '' if speeches|length == 1 else 'es' }}{{ ' found' if any_filter }}</span>
+  <a href="{{ url_for('index') }}" class="button small">＋ Make a new one</a>
+</div>
+
+{% for s in speeches %}
+  <article class="card speech">
+    <div class="avatar" data-cat="{{ s.tone if s.tone in tones else 'cheerful' }}" data-cat-name="{{ s.voice_name }}"></div>
+    <div>
+      <p class="speech-text clamp" title="Click to show all" onclick="this.classList.toggle('clamp')">{{ s.text }}</p>
+      <div class="meta">
+        <span class="badge">🗣️ {{ s.voice_name }}</span>
+        <span class="badge">{{ accent_label(s.accent) }}</span>
+        <span class="badge tones">{{ tone_label(s.tone) }}</span>
+        {% if s.speed != 1 %}<span class="badge">⏱️ {{ s.speed }}×</span>{% endif %}
+        <span class="badge">📅 {{ s.created_at[:16] }}</span>
+        {% if s.tags %}{% for t in s.tags.split(', ') %}<span class="badge free">🏷️ {{ t }}</span>{% endfor %}{% endif %}
+      </div>
+      <audio controls preload="none" src="{{ url_for('audio', file_name=s.audio_file) }}"></audio>
+      <div class="row">
+        <a class="button small" href="{{ url_for('download', speech_id=s.id) }}">⬇️ Download</a>
+        <button type="button" class="ghost small" onclick="useAgain(this)" data-text="{{ s.text }}">🔁 Use text again</button>
+        <form method="post" action="{{ url_for('update_tags', speech_id=s.id) }}" class="inline">
+          <input type="text" name="tags" value="{{ s.tags or '' }}" placeholder="Tags, e.g. Unit 5" aria-label="Tags">
+          <button type="submit" class="ghost small">Save tags</button>
+        </form>
+        <form method="post" action="{{ url_for('delete_speech', speech_id=s.id) }}" class="inline"
+              onsubmit="return confirm('Delete this speech and its audio? This cannot be undone.');">
+          <button type="submit" class="danger small">🗑️ Delete</button>
+        </form>
+      </div>
+    </div>
+  </article>
+{% else %}
+  <div class="card empty">
+    <div class="avatar" data-cat="{{ 'surprised' if any_filter else 'calm' }}" data-fur="grey"></div>
+    <div>
+      {% if any_filter %}
+        <strong>Nothing found.</strong> Try other words, or <a href="{{ url_for('library') }}">clear the search</a>.
+      {% else %}
+        <strong>Your library is empty… for now!</strong><br>
+        <a href="{{ url_for('index') }}">Make your first speech →</a>
+      {% endif %}
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function useAgain(button) {
+    sessionStorage.setItem("lv-text", button.dataset.text);
+    location.href = "{{ url_for('index') }}";
+  }
+</script>
+{% endblock %}

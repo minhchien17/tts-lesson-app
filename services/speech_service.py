@@ -4,44 +4,66 @@ import uuid
 from datetime import datetime
 
 from database.db import clean_tags, connect, set_tags
-from providers import ProviderError
+from providers import ACCENTS, TONES, ProviderError
 
 
 class SpeechService:
-    def __init__(self, provider, config):
-        self.provider = provider
+    def __init__(self, providers, config):
+        self.providers = providers  # {"kokoro": KokoroProvider, ...}
         self.config = config
         self.config.AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-    def find_voice(self, voice_id):
-        for voice in self.provider.list_voices():
-            if voice.id == voice_id:
-                return voice
-        raise ProviderError("Please choose a voice from the list.")
+    def all_voices(self):
+        voices = []
+        for provider in self.providers.values():
+            for voice in provider.list_voices():
+                data = voice.to_dict()
+                data["ready"] = provider.is_ready()
+                data["provider_label"] = provider.label
+                voices.append(data)
+        return voices
 
-    def create_speech(self, text, voice_id, tone="neutral", speed=1.0, tags=""):
+    def find_voice(self, voice_key):
+        provider_key, _, voice_id = (voice_key or "").partition(":")
+        provider = self.providers.get(provider_key)
+        if provider:
+            for voice in provider.list_voices():
+                if voice.id == voice_id:
+                    return provider, voice
+        raise ProviderError("Please choose a voice first. 🐱")
+
+    def create_speech(self, text, voice_key, accent="", tone="neutral", speed=1.0, tags=""):
         text = (text or "").strip()
         if not text:
-            raise ProviderError("Please type some text first.")
+            raise ProviderError("Please type some text first. 🐱")
         if len(text) > self.config.MAX_TEXT_LENGTH:
             raise ProviderError(
                 f"The text is too long ({len(text)} characters). "
-                f"The limit is {self.config.MAX_TEXT_LENGTH}."
+                f"The limit is {self.config.MAX_TEXT_LENGTH}. Try splitting it in two."
             )
         try:
             speed = float(speed)
         except (TypeError, ValueError):
             speed = 1.0
-        speed = min(max(speed, 0.5), 1.5)
+        speed = round(min(max(speed, 0.5), 1.5), 2)
 
-        voice = self.find_voice(voice_id)
-        tone = tone or "neutral"
-        if tone not in voice.tones:
-            raise ProviderError(f"{voice.name} can't speak in a '{tone}' tone. Pick another tone.")
+        provider, voice = self.find_voice(voice_key)
+        if not provider.is_ready():
+            if provider.key == "gemini":
+                raise ProviderError("Add your free Google key on the Settings page to use this voice.")
+            raise ProviderError("This voice isn't ready yet. Please wait a moment.")
 
-        audio = self.provider.synthesize(text, voice.id, tone, speed)
+        accent = accent if accent in voice.accents else voice.accents[0]
+        tone = (tone or "neutral").strip()[:120]
+        if tone not in voice.tones and not (voice.custom_tone and tone):
+            raise ProviderError(
+                f"{voice.name} can only speak in a neutral tone. "
+                "Pick a ✨ tone voice to use feelings."
+            )
 
-        file_name = f"{uuid.uuid4().hex}.{self.provider.file_extension}"
+        audio = provider.synthesize(text, voice, accent, tone, speed)
+
+        file_name = f"{uuid.uuid4().hex}.mp3"
         (self.config.AUDIO_DIR / file_name).write_bytes(audio)
 
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -51,9 +73,18 @@ class SpeechService:
                    (text, provider, voice_id, voice_name, gender, accent, tone,
                     speed, audio_file, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (text, self.provider.key, voice.id, voice.name, voice.gender,
-                 voice.accent, tone, speed, file_name, created_at),
+                (text, provider.key, voice.id, voice.name, voice.gender,
+                 accent, tone, speed, file_name, created_at),
             )
             speech_id = cursor.lastrowid
             set_tags(connection, speech_id, clean_tags(tags))
         return speech_id
+
+
+def tone_label(tone):
+    info = TONES.get(tone)
+    return f"{info['emoji']} {info['label']}" if info else f"✏️ {tone}"
+
+
+def accent_label(accent):
+    return ACCENTS.get(accent, accent)

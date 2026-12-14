@@ -14,7 +14,7 @@ class SearchService:
     def __init__(self, config):
         self.config = config
 
-    def search(self, words="", tone="", voice="", accent="", tag="", limit=200):
+    def search(self, words="", tone="", voice="", accent="", tag="", limit=300):
         conditions, params = [], []
         for word in (words or "").split():
             conditions.append("s.text LIKE ?")
@@ -22,8 +22,8 @@ class SearchService:
         if tone:
             conditions.append("s.tone = ?")
             params.append(tone)
-        if voice:
-            conditions.append("s.voice_id = ?")
+        if voice:  # e.g. "kokoro:bf_emma"
+            conditions.append("s.provider || ':' || s.voice_id = ?")
             params.append(voice)
         if accent:
             conditions.append("s.accent = ?")
@@ -58,8 +58,8 @@ class SearchService:
             tones = [r[0] for r in connection.execute(
                 "SELECT DISTINCT tone FROM speeches ORDER BY tone")]
             voices = [dict(r) for r in connection.execute(
-                """SELECT DISTINCT voice_id, voice_name, accent FROM speeches
-                   ORDER BY accent, voice_name""")]
+                """SELECT DISTINCT provider || ':' || voice_id AS voice_key, voice_name
+                   FROM speeches ORDER BY voice_name""")]
             tags = [r[0] for r in connection.execute(
                 "SELECT name FROM tags ORDER BY name COLLATE NOCASE")]
         return {"tones": tones, "voices": voices, "tags": tags}

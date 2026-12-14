@@ -1,36 +1,61 @@
 """
 The "rules" every voice service must follow.
 
-To add a new voice service (for example Google or ElevenLabs):
-  1. Make a new file in this folder, e.g. providers/google_provider.py
+To add a new voice service (for example ElevenLabs):
+  1. Make a new file in this folder, e.g. providers/elevenlabs_provider.py
   2. Write a class that inherits from BaseProvider and fills in
      list_voices() and synthesize().
-  3. Register it in providers/__init__.py
+  3. Add it in providers/__init__.py (build_providers).
 Nothing else in the app needs to change.
 """
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 
-
-# Friendly names for accents shown in the app.
+# Accents shown in the app.
 ACCENTS = {
-    "en-US": "American (US)",
-    "en-GB": "British (UK)",
-    "en-AU": "Australian (AU)",
+    "en-US": "American",
+    "en-GB": "British",
+    "en-AU": "Australian",
+}
+
+# Tones shown in the app, with a friendly emoji and the words we send
+# to services that understand descriptions (like Google Gemini).
+TONES = {
+    "neutral":   {"label": "Neutral",   "emoji": "🙂", "describe": "a clear, natural and neutral"},
+    "cheerful":  {"label": "Cheerful",  "emoji": "😊", "describe": "a warm, cheerful and happy"},
+    "excited":   {"label": "Excited",   "emoji": "🤩", "describe": "an excited, energetic and enthusiastic"},
+    "calm":      {"label": "Calm",      "emoji": "😌", "describe": "a calm, slow and soothing"},
+    "serious":   {"label": "Serious",   "emoji": "🧐", "describe": "a serious, formal and focused"},
+    "sad":       {"label": "Sad",       "emoji": "😢", "describe": "a sad, quiet and disappointed"},
+    "friendly":  {"label": "Friendly",  "emoji": "🤗", "describe": "a friendly and welcoming"},
+    "angry":     {"label": "Angry",     "emoji": "😠", "describe": "an angry and annoyed"},
+    "surprised": {"label": "Surprised", "emoji": "😲", "describe": "a surprised and amazed"},
+    "nervous":   {"label": "Nervous",   "emoji": "😰", "describe": "a nervous and worried"},
+    "whisper":   {"label": "Whisper",   "emoji": "🤫", "describe": "a soft whispering"},
+    "story":     {"label": "Storyteller", "emoji": "📖", "describe": "a lively storytelling"},
 }
 
 
 @dataclass
 class Voice:
-    id: str             # the service's own name for the voice, e.g. "en-US-JennyNeural"
-    name: str           # a friendly name, e.g. "Jenny"
-    gender: str         # "Female" or "Male"
-    accent: str         # "en-US", "en-GB" or "en-AU"
-    tones: list = field(default_factory=lambda: ["neutral"])  # tones this voice can do
+    id: str              # the service's own name, e.g. "bf_emma"
+    name: str            # a friendly name, e.g. "Emma"
+    gender: str          # "Female" or "Male"
+    accents: list        # accents this voice can speak, e.g. ["en-GB"]
+    provider: str = ""   # filled in by the service, e.g. "kokoro"
+    tones: list = field(default_factory=lambda: ["neutral"])
+    description: str = ""
+    recommended: bool = False
+    custom_tone: bool = False  # can the user type their own tone?
+
+    @property
+    def key(self):
+        """A unique id across all services, e.g. 'kokoro:bf_emma'."""
+        return f"{self.provider}:{self.id}"
 
     def to_dict(self):
         data = asdict(self)
-        data["accent_name"] = ACCENTS.get(self.accent, self.accent)
+        data["key"] = self.key
         return data
 
 
@@ -39,17 +64,18 @@ class ProviderError(Exception):
 
 
 class BaseProvider:
-    # A short id used in the database and in .env, e.g. "azure"
-    key = "base"
-    # A friendly name shown in the app
-    label = "Base"
-    # The audio file type this service produces, e.g. "mp3" or "wav"
-    file_extension = "mp3"
+    key = "base"          # short id saved in the database, e.g. "kokoro"
+    label = "Base"        # friendly name shown in the app
+    needs_internet = False
+
+    def is_ready(self):
+        """True when the service can speak right now."""
+        return True
 
     def list_voices(self):
         """Return a list of Voice objects."""
         raise NotImplementedError
 
-    def synthesize(self, text, voice_id, tone="neutral", speed=1.0):
-        """Turn text into audio. Return the audio as bytes."""
+    def synthesize(self, text, voice, accent, tone="neutral", speed=1.0):
+        """Turn text into audio. Return MP3 audio as bytes."""
         raise NotImplementedError

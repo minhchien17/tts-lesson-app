@@ -1,46 +1,29 @@
 """
-Demo mode: no API key needed.
-
-It does NOT speak. It makes a short beep so you can check that the app,
-the database and the search work before you set up a real voice service.
+Demo mode, used by the automatic tests: makes a beep, not real speech.
+Turn it on with TTS_DEMO=1 in the .env file.
 """
 
-import io
-import math
-import struct
-import wave
+import numpy as np
 
-from .base import BaseProvider, Voice
+from services.audio import float_to_mp3
+
+from .base import ACCENTS, TONES, BaseProvider, Voice
 
 
 class DemoProvider(BaseProvider):
     key = "demo"
-    label = "Demo mode (beeps only, no real voice)"
-    file_extension = "wav"
+    label = "Demo (beeps)"
 
     def list_voices(self):
-        tones = ["neutral", "cheerful", "serious", "excited", "calm", "sad"]
         return [
-            Voice("demo-us-female", "Demo Anna", "Female", "en-US", tones),
-            Voice("demo-us-male", "Demo Ben", "Male", "en-US", tones),
-            Voice("demo-gb-female", "Demo Clare", "Female", "en-GB", tones),
-            Voice("demo-gb-male", "Demo David", "Male", "en-GB", tones),
-            Voice("demo-au-female", "Demo Emma", "Female", "en-AU", tones),
-            Voice("demo-au-male", "Demo Finn", "Male", "en-AU", tones),
+            Voice("anna", "Demo Anna", "Female", ["en-US"], self.key, ["neutral"]),
+            Voice("ben", "Demo Ben", "Male", ["en-GB"], self.key, ["neutral"]),
+            Voice("cleo", "Demo Cleo", "Female", list(ACCENTS), self.key, list(TONES),
+                  custom_tone=True),
         ]
 
-    def synthesize(self, text, voice_id, tone="neutral", speed=1.0):
+    def synthesize(self, text, voice, accent, tone="neutral", speed=1.0):
         sample_rate = 16000
-        seconds = min(3.0, 0.3 + len(text) / 200) / max(speed, 0.1)
-        pitch = 440 if "female" in voice_id else 220
-        frames = bytearray()
-        for i in range(int(sample_rate * seconds)):
-            value = int(8000 * math.sin(2 * math.pi * pitch * i / sample_rate))
-            frames += struct.pack("<h", value)
-        buffer = io.BytesIO()
-        with wave.open(buffer, "wb") as wav:
-            wav.setnchannels(1)
-            wav.setsampwidth(2)
-            wav.setframerate(sample_rate)
-            wav.writeframes(bytes(frames))
-        return buffer.getvalue()
+        seconds = min(2.0, 0.3 + len(text) / 300) / speed
+        t = np.arange(int(sample_rate * seconds)) / sample_rate
+        return float_to_mp3(0.2 * np.sin(2 * np.pi * 440 * t), sample_rate)

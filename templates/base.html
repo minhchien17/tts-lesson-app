@@ -3,21 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Lesson Voices{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎧</text></svg>">
+  <title>{% block title %}Lesson Voices{% endblock %} 🐾</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐱</text></svg>">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/cats.js') }}"></script>
 </head>
 <body>
-  <header>
-    <h1>🎧 Lesson Voices</h1>
-    <nav>
-      <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' }}">Make audio</a>
-      <a href="{{ url_for('history') }}" class="{{ 'active' if request.endpoint == 'history' }}">My speeches</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="logo" data-cat="cheerful" data-fur="ginger" data-accessory="headphones"></span>
+      <span><strong>Lesson Voices</strong><small>Text to speech for teachers</small></span>
+    </a>
+    <nav class="tabs">
+      <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' }}">🎙️ Make audio</a>
+      <a href="{{ url_for('library') }}" class="{{ 'active' if request.endpoint == 'library' }}">📚 My library</a>
+      <a href="{{ url_for('settings_page') }}" class="{{ 'active' if request.endpoint == 'settings_page' }}">⚙️ Settings</a>
     </nav>
   </header>
   <main>
     {% block content %}{% endblock %}
   </main>
+  <footer>Made with 🐾 for English teachers · Free voices by Kokoro · Tones by Google Gemini</footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

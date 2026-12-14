@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="mascot" data-cat="serious" data-fur="black" data-accessory="bowtie"></div>
+  <div class="bubble">
+    <h1>Settings</h1>
+    <p>The free voices work without any setup. Add a free Google key to unlock ✨ feelings and Australian voices.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="step-title"><h2>✨ Unlock feelings with Google (free)</h2></div>
+
+  <p class="status-line">
+    <span class="dot {{ 'on' if gemini_ready }}" id="key-dot"></span>
+    <span id="key-status">{% if gemini_ready %}Tones are unlocked. Your key: {{ masked_key }}{% else %}Not set up yet{% endif %}</span>
+  </p>
+
+  <ol class="steps-list">
+    <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio → API keys</a> and sign in with any Google (Gmail) account.</li>
+    <li>Click <b>Create API key</b>. If it asks, accept the terms and choose or create a project. No credit card is needed.</li>
+    <li>Click <b>Copy</b> next to your new key.</li>
+    <li>Paste it below and press <b>Check &amp; save</b>.</li>
+  </ol>
+
+  <div class="key-row">
+    <input type="password" id="key" placeholder="Paste your Google key here" aria-label="Google key">
+    <button type="button" id="save-key">Check &amp; save</button>
+  </div>
+  <div id="key-message" class="alert" style="margin-top:1rem" hidden></div>
+
+  <p class="muted" style="margin-top:1rem">
+    💡 <b>Is it really free?</b> Yes. Google gives a free number of tone speeches every day.
+    If you reach it, the app tells you, and the free voices keep working.
+    It only costs money if you turn on billing in Google yourself (then about 3 US cents per minute of audio).<br>
+    🔒 <b>Is my key safe?</b> It is saved only on this computer, in the <code>data</code> folder, and is never uploaded to GitHub.
+  </p>
+  {% if gemini_ready %}
+    <button type="button" class="danger small" id="remove-key">Remove my key</button>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="step-title"><h2>🐾 About the free voices</h2></div>
+  <p>The free voices come from <b>Kokoro</b>, an open-source voice engine. They run on your own computer:
+    no account, no limits, and they work without internet after the first start.
+    They have American and British accents and speak in a natural, neutral tone.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const box = document.getElementById("key-message");
+  function show(text, ok) { box.textContent = text; box.className = "alert " + (ok ? "success" : "error"); box.hidden = false; }
+
+  document.getElementById("save-key").addEventListener("click", async (e) => {
+    const key = document.getElementById("key").value.trim();
+    if (!key) { show("Paste your key first. 🐱", false); return; }
+    e.target.disabled = true; e.target.textContent = "Checking…";
+    try {
+      const res = await fetch("{{ url_for('api_gemini_key') }}", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+      });
+      const data = await res.json();
+      show(data.message, data.ok);
+      if (data.ok) setTimeout(() => location.reload(), 1500);
+    } catch { show("Couldn't save. Is the Lesson Voices window still open?", false); }
+    e.target.disabled = false; e.target.textContent = "Check & save";
+  });
+
+  const remove = document.getElementById("remove-key");
+  if (remove) remove.addEventListener("click", async () => {
+    if (!confirm("Remove your Google key from this computer?")) return;
+    await fetch("{{ url_for('api_gemini_key') }}", { method: "DELETE" });
+    location.reload();
+  });
+</script>
+{% endblock %}
