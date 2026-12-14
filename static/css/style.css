@@ -287,3 +287,14 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; font-weight
   .speech { grid-template-columns: 1fr; }
   .speech .avatar { width: 56px; height: 56px; }
 }
+
+/* ---------- Fish Audio voice finder ---------- */
+.fish-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .8rem; margin-top: 1rem; }
+.fish-result { border: 2px solid var(--line); border-radius: 18px; padding: .9rem; background: #fffdfa; }
+.fish-result audio { height: 38px; margin-top: .2rem; }
+.fish-add { display: flex; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
+.fish-add input, .fish-add select { padding: .4rem .6rem; width: auto; flex: 1; min-width: 90px; }
+.fish-mine { display: flex; flex-wrap: wrap; gap: .6rem; }
+.fish-chip { display: flex; align-items: center; gap: .6rem; padding: .4rem .6rem .4rem .4rem; border: 2px solid var(--line); border-radius: 999px; background: #fffdfa; }
+.fish-chip .avatar { width: 40px; height: 40px; }
+.small { font-size: .88rem; }

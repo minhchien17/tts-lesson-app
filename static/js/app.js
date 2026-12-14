@@ -12,12 +12,12 @@ const EXAMPLES = {
 
 const state = {
   voices: [],
-  accent: document.querySelector("#accent-pills .on").dataset.accent,
+  accent: document.querySelector("#accent-filters .accent-pills .on").dataset.accent,
   gender: "",
   voiceKey: "",
   tone: "neutral",
   speed: 1,
-  geminiReady: false,
+  geminiReady: false,  // true when any voice with feelings is ready
   kokoroReady: false,
 };
 
@@ -63,17 +63,22 @@ function setMood(tone) {
 
 // ---------- Voices ----------
 
+// A voice that needs a key the teacher hasn't added yet.
+const isLocked = (v) => !v.ready && v.provider !== "kokoro";
+
 function voiceCard(v) {
   const cat = window.Cats.catFor(v.name);
-  const locked = !v.ready && v.provider === "gemini";
+  const locked = isLocked(v);
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "voice" + (v.key === state.voiceKey ? " selected" : "") + (locked ? " locked" : "");
   btn.dataset.key = v.key;
-  btn.title = locked ? "Add your free Google key in Settings to use this voice" : v.description;
+  btn.title = locked ? "Add your free key in Settings to use this voice" : v.description;
   const kind = v.tones.length > 1
     ? '<span class="badge tones">✨ Tones</span>'
-    : '<span class="badge free">Free · offline</span>';
+    : v.provider === "kokoro"
+      ? '<span class="badge free">Free · offline</span>'
+      : '<span class="badge free">Free · online</span>';
   btn.innerHTML = `
     ${v.recommended ? '<span class="star">⭐</span>' : ""}
     ${locked ? '<span class="lock">🔒</span>' : ""}
@@ -83,7 +88,8 @@ function voiceCard(v) {
     <span class="tags"><span class="badge">${v.gender === "Female" ? "♀ Female" : "♂ Male"}</span>${kind}</span>`;
   btn.addEventListener("click", () => {
     if (locked) {
-      showMessage(`🔒 <b>${escapeHtml(v.name)}</b> is a ✨ tone voice from Google. Add your free Google key on the <a href="${settingsUrl}">Settings page</a> to unlock it (it takes about 2 minutes).`, "info");
+      const from = v.provider === "fish" ? "Fish Audio" : "Google";
+      showMessage(`🔒 <b>${escapeHtml(v.name)}</b> is a ✨ tone voice from ${from}. Add your free ${from} key on the <a href="${settingsUrl}">Settings page</a> to unlock it (it takes about 2 minutes).`, "info");
       return;
     }
     showMessage("");
@@ -100,7 +106,7 @@ function unlockCard(count) {
   a.innerHTML = `
     <span class="avatar">${window.Cats.makeCat({ fur: "lilac", mood: "excited", accessory: "bow" })}</span>
     <span class="name">+${count} voices with feelings</span>
-    <span class="desc">Cheerful, sad, excited… and Australian too!</span>
+    <span class="desc">Cheerful, sad, excited… and more accents!</span>
     <span class="tags"><span class="badge tones">✨ Unlock free</span></span>`;
   return a;
 }
@@ -110,11 +116,11 @@ function renderVoices() {
     .filter((v) => v.accents.includes(state.accent))
     .filter((v) => !state.gender || v.gender === state.gender)
     .sort((a, b) =>
-      (b.provider !== "gemini" || b.ready) - (a.provider !== "gemini" || a.ready) ||
+      isLocked(a) - isLocked(b) ||
       b.recommended - a.recommended);
 
   // Keep the chosen voice if it's still in the list, otherwise pick the first usable one.
-  const usable = list.filter((v) => !(v.provider === "gemini" && !v.ready));
+  const usable = list.filter((v) => !isLocked(v));
   if (!usable.some((v) => v.key === state.voiceKey)) {
     state.voiceKey = usable.length ? usable[0].key : "";
   }
@@ -132,7 +138,7 @@ function renderVoices() {
   }
   if (list.length && !usable.length) {
     empty.hidden = false;
-    $("voice-empty-text").innerHTML = `<b>${ACCENTS[state.accent]} voices come with the free Google key.</b><br>It takes about 2 minutes to get one. <a href="${settingsUrl}">Go to Settings →</a>`;
+    $("voice-empty-text").innerHTML = `<b>${ACCENTS[state.accent]} English voices come with a free key.</b><br>It takes about 2 minutes to get one. <a href="${settingsUrl}">Go to Settings →</a>`;
   }
   renderTones();
 }
@@ -155,7 +161,7 @@ function renderTones() {
   if (voice && !canFeel) {
     note = state.geminiReady
       ? "Free voices always speak in a natural, neutral way. For feelings, choose a voice with ✨ Tones."
-      : `Free voices always speak in a natural, neutral way. Want feelings? Add a free Google key in <a href="${settingsUrl}">Settings</a> to unlock ✨ tone voices.`;
+      : `Free voices always speak in a natural, neutral way. Want feelings? Add a free Fish Audio or Google key in <a href="${settingsUrl}">Settings</a> to unlock ✨ tone voices.`;
   }
   $("tone-note").innerHTML = note;
   renderSummary();
@@ -191,7 +197,7 @@ async function pollStatus() {
   try {
     const status = await (await fetch("/api/status")).json();
     const k = status.kokoro;
-    state.geminiReady = status.gemini;
+    state.geminiReady = status.gemini || status.fish;
     const wasReady = state.kokoroReady;
     state.kokoroReady = k.state === "ready";
     $("setup-banner").hidden = state.kokoroReady;
@@ -217,7 +223,7 @@ async function loadVoices() {
   try {
     state.voices = await (await fetch("/api/voices")).json();
     state.kokoroReady = state.voices.some((v) => v.provider === "kokoro" && v.ready);
-    state.geminiReady = state.voices.some((v) => v.provider === "gemini" && v.ready);
+    state.geminiReady = state.voices.some((v) => v.tones.length > 1 && v.ready);
     renderVoices();
   } catch {
     showMessage("😿 Couldn't load the voices. Is the Lesson Voices window still open?", "error");
@@ -276,10 +282,11 @@ async function speak(event) {
 
 // ---------- Wire up the buttons ----------
 
-$("accent-pills").addEventListener("click", (e) => {
+$("accent-filters").addEventListener("click", (e) => {
   const b = e.target.closest("[data-accent]");
   if (!b) return;
-  setOn($("accent-pills"), b);
+  document.querySelectorAll("#accent-filters .accent-pills .on").forEach((x) => x.classList.remove("on"));
+  b.classList.add("on");
   state.accent = b.dataset.accent;
   renderVoices();
 });

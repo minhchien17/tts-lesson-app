@@ -2,14 +2,18 @@
 Google Gemini: expressive voices with tones (cheerful, sad, excited...).
 
 - Needs a free Google API key. Paste it on the app's Settings page.
-- Free every day up to Google's daily limit. After that it costs
-  about 3 US cents per minute of audio, only if you turn on billing.
-- Any voice can speak with an American, British or Australian accent.
+- Free every day up to Google's daily limit. Google has several voice
+  models and each has its own free daily limit, so when one is used up
+  the app moves on to the next one automatically.
+- After all are used up it costs about 3 US cents per minute of audio,
+  but only if you turn on billing in Google yourself.
+- Any voice can try any accent (it's asked for in words).
 
 Docs: https://ai.google.dev/gemini-api/docs/generate-content/speech-generation
 """
 
 import base64
+from datetime import date
 
 import requests
 
@@ -19,7 +23,13 @@ from .base import ACCENTS, TONES, BaseProvider, ProviderError, Voice
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"]
+# Tried in this order. Each has its own free daily limit.
+DEFAULT_MODELS = [
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts",
+]
 
 # (id, gender, description, recommended)
 VOICES = [
@@ -41,8 +51,14 @@ VOICES = [
     ("Umbriel",  "Male",   "Easy-going", False),
 ]
 
-ACCENT_WORDS = {"en-US": "General American", "en-GB": "British (Southern English)",
-                "en-AU": "Australian"}
+ACCENT_WORDS = {
+    "en-US": "General American", "en-GB": "British (Southern English, RP)",
+    "en-AU": "Australian", "en-NZ": "New Zealand", "en-CA": "Canadian",
+    "en-IE": "Irish", "en-ZA": "South African",
+    "en-IN": "Indian", "en-SG": "Singaporean", "en-PH": "Filipino",
+    "en-HK": "Hong Kong", "en-VN": "Vietnamese", "en-CN": "Mainland Chinese",
+    "en-JP": "Japanese", "en-KR": "Korean",
+}
 
 
 class GeminiProvider(BaseProvider):
@@ -53,6 +69,8 @@ class GeminiProvider(BaseProvider):
     def __init__(self, api_key, models=None):
         self.api_key = (api_key or "").strip()
         self.models = models or DEFAULT_MODELS
+        self._used_up = set()       # models whose free limit is used up today
+        self._used_up_day = None
 
     def is_ready(self):
         return bool(self.api_key)
@@ -113,17 +131,25 @@ class GeminiProvider(BaseProvider):
             ) from error
 
     @staticmethod
-    def _explain(response):
+    def _message(response):
         try:
-            message = response.json().get("error", {}).get("message", "")
-        except ValueError:
-            message = response.text[:200]
-        if response.status_code in (401, 403) or "API key" in message:
+            return response.json().get("error", {}).get("message", "")
+        except (ValueError, AttributeError):
+            return response.text[:200]
+
+    @staticmethod
+    def _is_key_problem(response):
+        message = GeminiProvider._message(response)
+        return response.status_code == 401 or "API key" in message or "API_KEY" in message
+
+    @staticmethod
+    def _explain(response):
+        if GeminiProvider._is_key_problem(response):
             return "Google didn't accept your key. Check it on the Settings page."
         if response.status_code == 429:
-            return ("You've used today's free Google tones. Try again tomorrow, "
+            return ("You've used today's free Google feelings. Try again tomorrow, "
                     "or use a free voice for now.")
-        return f"Google error {response.status_code}: {message[:200]}"
+        return f"Google error {response.status_code}: {GeminiProvider._message(response)[:200]}"
 
     @staticmethod
     def _audio_from(response):
@@ -144,18 +170,31 @@ class GeminiProvider(BaseProvider):
         if not self.is_ready():
             raise ProviderError("Add your Google key on the Settings page to use tones.")
         style = self.style_text(accent, tone, speed)
+        today = date.today()
+        if self._used_up_day != today:  # a new day: every free limit starts again
+            self._used_up_day, self._used_up = today, set()
+
         last = None
         for model in self.models:
+            if model in self._used_up:
+                continue
             for modern in (True, False):
                 response = self._post(model, self._body(text, voice, style, modern))
                 if response.ok:
                     return self._audio_from(response)
                 last = response
-                if response.status_code in (401, 403, 429):
+                if self._is_key_problem(response):
                     raise ProviderError(self._explain(response))
-                if response.status_code == 404:
-                    break  # this model doesn't exist (any more): try the next one
-        raise ProviderError(self._explain(last))
+                if response.status_code in (403, 404, 429):
+                    # used up today, not free, or doesn't exist: try the next model
+                    self._used_up.add(model)
+                    break
+        if last is not None and last.status_code in (403, 404, 429):
+            raise ProviderError(
+                "You've used all of today's free Google feelings. They come back tomorrow. "
+                "Free voices still work."
+            )
+        raise ProviderError(self._explain(last) if last is not None else "Google is not available.")
 
     # ---------- Checking a key on the Settings page ----------
 

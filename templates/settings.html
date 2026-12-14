@@ -6,75 +6,233 @@
   <div class="mascot" data-cat="serious" data-fur="black" data-accessory="bowtie"></div>
   <div class="bubble">
     <h1>Settings</h1>
-    <p>The free voices work without any setup. Add a free Google key to unlock ✨ feelings and Australian voices.</p>
+    <p>The free voices need no setup. Add a free key below to unlock ✨ feelings and even more accents.</p>
   </div>
 </section>
 
-<section class="card">
-  <div class="step-title"><h2>✨ Unlock feelings with Google (free)</h2></div>
-
+<!-- ================= Fish Audio ================= -->
+<section class="card" id="fish">
+  <div class="step-title"><h2>🐟 Fish Audio: feelings + Asian-accented voices (free)</h2></div>
   <p class="status-line">
-    <span class="dot {{ 'on' if gemini_ready }}" id="key-dot"></span>
-    <span id="key-status">{% if gemini_ready %}Tones are unlocked. Your key: {{ masked_key }}{% else %}Not set up yet{% endif %}</span>
+    <span class="dot {{ 'on' if fish_ready }}"></span>
+    <span>{% if fish_ready %}Connected. Your key: {{ fish_masked_key }}{% else %}Not set up yet{% endif %}</span>
   </p>
 
+  {% if not fish_ready %}
+  <ol class="steps-list">
+    <li>Open <a href="https://fish.audio/app/api-keys/" target="_blank" rel="noopener">Fish Audio → API Keys</a> and sign up for free (with Google or email).</li>
+    <li>Click <b>Create API key</b> (any name, e.g. "Lesson Voices"), then <b>Copy</b> it.</li>
+    <li>Paste it below and press <b>Check &amp; save</b>.</li>
+  </ol>
+  <div class="key-row">
+    <input type="password" id="fish-key" placeholder="Paste your Fish Audio key here" aria-label="Fish Audio key">
+    <button type="button" data-save-key="fish">Check &amp; save</button>
+  </div>
+  <div class="alert key-message" data-for="fish" style="margin-top:1rem" hidden></div>
+  {% else %}
+
+  <h3 style="margin:.6rem 0 .3rem">🔎 Find voices</h3>
+  <p class="muted" style="margin-top:0">Search Fish Audio's library, listen, and add the ones you like. They appear on the Make audio page with every feeling.</p>
+  <div class="pills" id="fish-quick">
+    <span class="counter">Try:</span>
+    <button type="button" class="pill example" data-q="Vietnamese English" data-accent="en-VN">🇻🇳 Vietnamese</button>
+    <button type="button" class="pill example" data-q="Chinese accent English" data-accent="en-CN">Chinese</button>
+    <button type="button" class="pill example" data-q="Japanese accent English" data-accent="en-JP">Japanese</button>
+    <button type="button" class="pill example" data-q="Korean accent English" data-accent="en-KR">Korean</button>
+    <button type="button" class="pill example" data-q="Indian English" data-accent="en-IN">Indian</button>
+    <button type="button" class="pill example" data-q="Filipino English" data-accent="en-PH">Filipino</button>
+    <button type="button" class="pill example" data-q="British" data-accent="en-GB">British</button>
+    <button type="button" class="pill example" data-q="Australian" data-accent="en-AU">Australian</button>
+    <button type="button" class="pill example" data-q="teacher" data-accent="en-US">Teacher</button>
+  </div>
+  <div class="searchbar" style="margin-top:.8rem">
+    <input type="text" id="fish-q" placeholder="e.g. Vietnamese English, British teacher, Singapore…" aria-label="Search Fish voices">
+    <button type="button" id="fish-search">Search</button>
+  </div>
+  <div id="fish-results" class="fish-results"></div>
+
+  <h3 style="margin:1.4rem 0 .5rem">🎙️ My Fish voices</h3>
+  {% if fish_voices %}
+    <div class="fish-mine">
+      {% for v in fish_voices %}
+        <div class="fish-chip">
+          <span class="avatar" data-cat="cheerful" data-cat-name="{{ v.name }}"></span>
+          <span><b>{{ v.name }}</b><br><small class="muted">{{ accents.get(v.accent, v.accent) }} · {{ v.gender }}</small></span>
+          <button type="button" class="danger small" data-remove-voice="{{ v.id }}" title="Remove">✕</button>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">No voices yet. Search above and press <b>Add</b>.</p>
+  {% endif %}
+
+  <p class="muted" style="margin-top:1.2rem">
+    💡 <b>Is it free?</b> Yes. The app uses Fish Audio's free model, which has no daily limit, only "fair use".<br>
+    🌏 Voices in Fish's library are shared by its users, so quality varies. Listen first, then add the best ones.
+  </p>
+  <button type="button" class="danger small" data-remove-key="fish">Remove my Fish Audio key</button>
+  {% endif %}
+</section>
+
+<!-- ================= Google ================= -->
+<section class="card">
+  <div class="step-title"><h2>✨ Google Gemini: feelings for every accent (free)</h2></div>
+  <p class="status-line">
+    <span class="dot {{ 'on' if gemini_ready }}"></span>
+    <span>{% if gemini_ready %}Connected. Your key: {{ masked_key }}{% else %}Not set up yet{% endif %}</span>
+  </p>
+
+  {% if not gemini_ready %}
   <ol class="steps-list">
     <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio → API keys</a> and sign in with any Google (Gmail) account.</li>
     <li>Click <b>Create API key</b>. If it asks, accept the terms and choose or create a project. No credit card is needed.</li>
     <li>Click <b>Copy</b> next to your new key.</li>
     <li>Paste it below and press <b>Check &amp; save</b>.</li>
   </ol>
-
   <div class="key-row">
-    <input type="password" id="key" placeholder="Paste your Google key here" aria-label="Google key">
-    <button type="button" id="save-key">Check &amp; save</button>
+    <input type="password" id="gemini-key" placeholder="Paste your Google key here" aria-label="Google key">
+    <button type="button" data-save-key="gemini">Check &amp; save</button>
   </div>
-  <div id="key-message" class="alert" style="margin-top:1rem" hidden></div>
+  <div class="alert key-message" data-for="gemini" style="margin-top:1rem" hidden></div>
+  {% endif %}
 
   <p class="muted" style="margin-top:1rem">
-    💡 <b>Is it really free?</b> Yes. Google gives a free number of tone speeches every day.
-    If you reach it, the app tells you, and the free voices keep working.
-    It only costs money if you turn on billing in Google yourself (then about 3 US cents per minute of audio).<br>
-    🔒 <b>Is my key safe?</b> It is saved only on this computer, in the <code>data</code> folder, and is never uploaded to GitHub.
+    💡 <b>Is it free?</b> Yes. Google gives a free number of speeches with feelings every day, and the app
+    switches between Google's voice models to get you more. When they're all used up, the app tells you,
+    and the other voices keep working. It only costs money if you turn on billing in Google yourself.
   </p>
   {% if gemini_ready %}
-    <button type="button" class="danger small" id="remove-key">Remove my key</button>
+    <button type="button" class="danger small" data-remove-key="gemini">Remove my Google key</button>
   {% endif %}
 </section>
 
+<!-- ================= About ================= -->
 <section class="card">
   <div class="step-title"><h2>🐾 About the free voices</h2></div>
-  <p>The free voices come from <b>Kokoro</b>, an open-source voice engine. They run on your own computer:
-    no account, no limits, and they work without internet after the first start.
-    They have American and British accents and speak in a natural, neutral tone.</p>
+  <p><b>Offline voices (Kokoro):</b> 20 American and British voices that run on your own computer.
+    There's no account and no limit, and they work without internet.</p>
+  <p><b>Online voices (Edge):</b> 30 voices in 11 English accents, including every IELTS accent
+    (British, American, Australian, New Zealand, Canadian) and Indian, Singaporean, Filipino and Hong Kong English.
+    They're free with no account, but they need internet. They use the read-aloud voices built into the
+    Microsoft Edge browser. This isn't an official service, so it may stop working one day.</p>
+  <p class="muted">🔒 Your keys are saved only on this computer (in the <code>data</code> folder) and are never uploaded to GitHub.</p>
 </section>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  const box = document.getElementById("key-message");
-  function show(text, ok) { box.textContent = text; box.className = "alert " + (ok ? "success" : "error"); box.hidden = false; }
+  const ACCENTS = {{ accents | tojson }};
+  const ACCENT_ORDER = {{ accents.keys() | list | tojson }};
 
-  document.getElementById("save-key").addEventListener("click", async (e) => {
-    const key = document.getElementById("key").value.trim();
-    if (!key) { show("Paste your key first. 🐱", false); return; }
-    e.target.disabled = true; e.target.textContent = "Checking…";
-    try {
-      const res = await fetch("{{ url_for('api_gemini_key') }}", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+  function show(box, text, ok) {
+    box.textContent = text; box.className = "alert " + (ok ? "success" : "error"); box.hidden = false;
+  }
+
+  // ----- Save / remove keys -----
+  document.querySelectorAll("[data-save-key]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      const which = button.dataset.saveKey;
+      const box = document.querySelector(`.key-message[data-for="${which}"]`);
+      const key = document.getElementById(`${which}-key`).value.trim();
+      if (!key) { show(box, "Paste your key first. 🐱", false); return; }
+      button.disabled = true; button.textContent = "Checking…";
+      try {
+        const res = await fetch(`/api/settings/${which}`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }),
+        });
+        const data = await res.json();
+        show(box, data.message, data.ok);
+        if (data.ok) setTimeout(() => location.reload(), 1300);
+      } catch { show(box, "Couldn't save. Is the Lesson Voices window still open?", false); }
+      button.disabled = false; button.textContent = "Check & save";
+    }));
+
+  document.querySelectorAll("[data-remove-key]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      if (!confirm("Remove this key from this computer?")) return;
+      await fetch(`/api/settings/${button.dataset.removeKey}`, { method: "DELETE" });
+      location.reload();
+    }));
+
+  // ----- Fish Audio voice finder -----
+  const results = document.getElementById("fish-results");
+  let wantedAccent = "en-US";
+
+  function esc(text) { const d = document.createElement("div"); d.textContent = text ?? ""; return d.innerHTML; }
+
+  function accentOptions(selected) {
+    return ACCENT_ORDER.map((c) => `<option value="${c}" ${c === selected ? "selected" : ""}>${ACCENTS[c]}</option>`).join("");
+  }
+
+  function resultCard(v) {
+    const card = document.createElement("div");
+    card.className = "fish-result";
+    const name = v.title.split(/[\s(（|,-]/)[0].slice(0, 20) || "Voice";
+    card.innerHTML = `
+      <div class="fish-title"><b>${esc(v.title)}</b><small class="muted"> · used ${Number(v.uses).toLocaleString()} times</small></div>
+      ${v.description ? `<div class="muted small">${esc(v.description)}</div>` : ""}
+      <div class="meta" style="margin:.4rem 0">${v.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}</div>
+      ${v.sample ? `<audio controls preload="none" src="${esc(v.sample)}"></audio>` : '<div class="muted small">No sample to listen to.</div>'}
+      <div class="fish-add">
+        <input type="text" value="${esc(name)}" aria-label="Name" class="f-name">
+        <select class="f-gender" aria-label="Gender">
+          <option ${v.gender_guess === "Female" ? "selected" : ""}>Female</option>
+          <option ${v.gender_guess === "Male" ? "selected" : ""}>Male</option>
+        </select>
+        <select class="f-accent" aria-label="Accent">${accentOptions(wantedAccent)}</select>
+        <button type="button" class="small">＋ Add</button>
+      </div>`;
+    card.querySelector("button").addEventListener("click", async (e) => {
+      const res = await fetch("/api/fish/voices", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: v.id, name: card.querySelector(".f-name").value,
+          gender: card.querySelector(".f-gender").value, accent: card.querySelector(".f-accent").value,
+          description: v.title,
+        }),
       });
       const data = await res.json();
-      show(data.message, data.ok);
-      if (data.ok) setTimeout(() => location.reload(), 1500);
-    } catch { show("Couldn't save. Is the Lesson Voices window still open?", false); }
-    e.target.disabled = false; e.target.textContent = "Check & save";
-  });
+      e.target.textContent = data.ok ? "✓ Added" : "Try again";
+      e.target.disabled = data.ok;
+      if (data.ok) setTimeout(() => location.reload(), 900);
+    });
+    return card;
+  }
 
-  const remove = document.getElementById("remove-key");
-  if (remove) remove.addEventListener("click", async () => {
-    if (!confirm("Remove your Google key from this computer?")) return;
-    await fetch("{{ url_for('api_gemini_key') }}", { method: "DELETE" });
-    location.reload();
-  });
+  async function searchFish(q) {
+    if (!results) return;
+    results.innerHTML = '<p class="muted">Searching <span class="paws"><span>🐾</span><span>🐾</span><span>🐾</span></span></p>';
+    try {
+      const res = await fetch("/api/fish/search?q=" + encodeURIComponent(q));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      results.innerHTML = data.length ? "" : '<p class="muted">Nothing found. Try other words. 🐱</p>';
+      data.forEach((v) => results.appendChild(resultCard(v)));
+    } catch (err) {
+      results.innerHTML = `<div class="alert error">${esc(err.message || "Search failed.")}</div>`;
+    }
+  }
+
+  const quick = document.getElementById("fish-quick");
+  if (quick) {
+    quick.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-q]");
+      if (!b) return;
+      wantedAccent = b.dataset.accent;
+      document.getElementById("fish-q").value = b.dataset.q;
+      searchFish(b.dataset.q);
+    });
+    document.getElementById("fish-search").addEventListener("click", () => searchFish(document.getElementById("fish-q").value));
+    document.getElementById("fish-q").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); searchFish(e.target.value); }
+    });
+  }
+
+  document.querySelectorAll("[data-remove-voice]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      if (!confirm("Remove this voice from your list?")) return;
+      await fetch("/api/fish/voices/" + encodeURIComponent(b.dataset.removeVoice), { method: "DELETE" });
+      location.reload();
+    }));
 </script>
 {% endblock %}

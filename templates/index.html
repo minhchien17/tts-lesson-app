@@ -42,15 +42,17 @@
   <section class="card">
     <div class="step-title"><span class="step-num">2</span><h2>Choose a voice</h2>
       <span class="hint">⭐ = our favourites</span></div>
-    <div class="filters">
+    <div class="filters" id="accent-filters">
+      {% for group, members in accent_groups.items() %}
       <div>
-        <div class="group-label">Accent</div>
-        <div class="pills" id="accent-pills">
-          {% for code, name in accents.items() %}
-            <button type="button" class="pill {{ 'on' if loop.first }}" data-accent="{{ code }}">{{ name }}</button>
+        <div class="group-label">{{ group }}</div>
+        <div class="pills accent-pills">
+          {% for code, name in members.items() %}
+            <button type="button" class="pill {{ 'on' if code == 'en-GB' }}" data-accent="{{ code }}">{{ name }}</button>
           {% endfor %}
         </div>
       </div>
+      {% endfor %}
       <div>
         <div class="group-label">Voice</div>
         <div class="pills" id="gender-pills">

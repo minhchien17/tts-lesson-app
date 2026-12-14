@@ -51,6 +51,8 @@ class SpeechService:
         if not provider.is_ready():
             if provider.key == "gemini":
                 raise ProviderError("Add your free Google key on the Settings page to use this voice.")
+            if provider.key == "fish":
+                raise ProviderError("Add your free Fish Audio key on the Settings page to use this voice.")
             raise ProviderError("This voice isn't ready yet. Please wait a moment.")
 
         accent = accent if accent in voice.accents else voice.accents[0]

@@ -23,6 +23,7 @@ class Config:
 
     # Optional: a Google key can also be put in .env instead of the Settings page
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+    FISH_API_KEY = os.getenv("FISH_API_KEY", "").strip()
 
     # Longest text allowed in one speech
     MAX_TEXT_LENGTH = int(os.getenv("MAX_TEXT_LENGTH", "3000"))

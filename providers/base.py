@@ -11,12 +11,31 @@ Nothing else in the app needs to change.
 
 from dataclasses import asdict, dataclass, field
 
-# Accents shown in the app.
-ACCENTS = {
-    "en-US": "American",
-    "en-GB": "British",
-    "en-AU": "Australian",
+# Accents shown in the app, in groups.
+ACCENT_GROUPS = {
+    "IELTS accents": {
+        "en-GB": "British",
+        "en-US": "American",
+        "en-AU": "Australian",
+        "en-NZ": "New Zealand",
+        "en-CA": "Canadian",
+    },
+    "More accents": {
+        "en-IE": "Irish",
+        "en-ZA": "South African",
+    },
+    "Asian accents": {
+        "en-IN": "Indian",
+        "en-SG": "Singaporean",
+        "en-PH": "Filipino",
+        "en-HK": "Hong Kong",
+        "en-VN": "Vietnamese",
+        "en-CN": "Chinese",
+        "en-JP": "Japanese",
+        "en-KR": "Korean",
+    },
 }
+ACCENTS = {code: name for group in ACCENT_GROUPS.values() for code, name in group.items()}
 
 # Tones shown in the app, with a friendly emoji and the words we send
 # to services that understand descriptions (like Google Gemini).

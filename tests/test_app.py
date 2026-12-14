@@ -11,12 +11,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import create_app  # noqa: E402
-from providers import DemoProvider, GeminiProvider, KokoroProvider  # noqa: E402
+from providers import (DemoProvider, EdgeProvider, FishProvider, GeminiProvider,  # noqa: E402
+                       KokoroProvider)
 from providers.base import ProviderError  # noqa: E402
 
 
 def make_config(tmp_path):
     class TestConfig:
+        FISH_API_KEY = ""
         DATA_DIR = tmp_path
         DATABASE_PATH = tmp_path / "speeches.db"
         AUDIO_DIR = tmp_path / "audio"
@@ -33,9 +35,11 @@ def client(tmp_path):
     config = make_config(tmp_path)
     providers = {
         "kokoro": KokoroProvider(config.MODELS_DIR),  # not downloaded: not ready
+        "edge": EdgeProvider(),
         "gemini": GeminiProvider(""),
         "demo": DemoProvider(),
     }
+    providers["fish"] = FishProvider("")
     app = create_app(config, providers=providers, start_downloads=False)
     app.testing = True
     return app.test_client()
@@ -58,7 +62,11 @@ def test_voices_list(client):
     kokoro = [v for v in voices if v["provider"] == "kokoro"]
     gemini = [v for v in voices if v["provider"] == "gemini"]
     assert {a for v in kokoro for a in v["accents"]} == {"en-US", "en-GB"}
-    assert all(v["accents"] == ["en-US", "en-GB", "en-AU"] for v in gemini)
+    assert all(len(v["accents"]) >= 10 and "en-VN" in v["accents"] for v in gemini)
+    edge = [v for v in voices if v["provider"] == "edge"]
+    for accent in ("en-GB", "en-US", "en-AU", "en-NZ", "en-CA", "en-IN", "en-SG", "en-PH"):
+        assert any(accent in v["accents"] for v in edge), accent
+    assert all(v["ready"] for v in edge)
     assert not any(v["ready"] for v in gemini)  # no key yet
     assert {v["gender"] for v in kokoro} == {"Female", "Male"}
 
@@ -190,9 +198,111 @@ def test_gemini_falls_back_to_older_format_and_raw_pcm(monkeypatch):
     assert "prebuiltVoiceConfig" in voice_config
 
 
-def test_gemini_daily_limit_message(monkeypatch):
+def test_gemini_moves_to_next_model_when_one_is_used_up(monkeypatch):
+    urls = []
+
+    def fake_post(url, headers, json, timeout):
+        urls.append(url)
+        if "3.8-flash-tts:" in url:
+            return FakeResponse(429, {"error": {"message": "quota"}})
+        return audio_answer(wav_bytes())
+
+    monkeypatch.setattr("providers.gemini_provider.requests.post", fake_post)
+    provider = GeminiProvider("test-key-123456789012345")
+    voice = provider.list_voices()[0]
+    provider.synthesize("Hi", voice, "en-IN", "cheerful", 1.0)
+    assert "3.8-flash-lite-tts" in urls[-1]
+    urls.clear()
+    provider.synthesize("Again", voice, "en-IN", "cheerful", 1.0)
+    assert len(urls) == 1 and "3.8-flash-lite-tts" in urls[0]  # skips the used-up one
+
+
+def test_gemini_all_used_up_message(monkeypatch):
     monkeypatch.setattr("providers.gemini_provider.requests.post",
                         lambda *a, **k: FakeResponse(429, {"error": {"message": "quota"}}))
     provider = GeminiProvider("test-key-123456789012345")
-    with pytest.raises(ProviderError, match="today's free"):
+    with pytest.raises(ProviderError, match="all of today's free"):
         provider.synthesize("Hi", provider.list_voices()[0], "en-US", "neutral", 1.0)
+
+
+def test_gemini_bad_key_message(monkeypatch):
+    monkeypatch.setattr("providers.gemini_provider.requests.post",
+                        lambda *a, **k: FakeResponse(400, {"error": {"message": "API key not valid."}}))
+    provider = GeminiProvider("test-key-123456789012345")
+    with pytest.raises(ProviderError, match="didn't accept your key"):
+        provider.synthesize("Hi", provider.list_voices()[0], "en-US", "neutral", 1.0)
+
+
+def test_edge_speed_and_errors(monkeypatch):
+    assert EdgeProvider.rate_text(0.7) == "-30%" and EdgeProvider.rate_text(1.15) == "+15%"
+    provider = EdgeProvider()
+
+    async def broken(*args):
+        raise OSError("no internet")
+
+    monkeypatch.setattr(provider, "_speak", broken)
+    with pytest.raises(ProviderError, match="internet"):
+        provider.synthesize("Hi", provider.list_voices()[0], "en-GB")
+
+
+# ---------- Fish Audio, with its answers faked ----------
+
+class FakeBinary(FakeResponse):
+    def __init__(self, status, content, content_type="audio/mpeg"):
+        super().__init__(status, {})
+        self.content = content
+        self.headers = {"Content-Type": content_type}
+
+
+def test_fish_feeling_cues():
+    assert FishProvider.add_cue("Hello", "cheerful") == "[happy] Hello"
+    assert FishProvider.add_cue("Hello", "neutral") == "Hello"
+    assert FishProvider.add_cue("Hello", "like a [pirate]") == "[like a pirate] Hello"
+
+
+def test_fish_request(monkeypatch):
+    sent = {}
+
+    def fake_post(url, json, timeout, headers):
+        sent.update(url=url, json=json, headers=headers)
+        return FakeBinary(200, b"ID3fake-mp3")
+
+    monkeypatch.setattr("providers.fish_provider.requests.post", fake_post)
+    provider = FishProvider("fish-key-1234567890", [{"id": "abc123", "name": "Linh",
+                                                     "gender": "Female", "accent": "en-VN"}])
+    voice = provider.list_voices()[0]
+    assert voice.accents == ["en-VN"] and "sad" in voice.tones
+    assert provider.synthesize("Hi", voice, "en-VN", "sad", 0.85) == b"ID3fake-mp3"
+    assert sent["url"] == "https://api.fish.audio/v1/tts"
+    assert sent["headers"]["model"] == "s3-pro-free"
+    assert sent["headers"]["Authorization"] == "Bearer fish-key-1234567890"
+    assert sent["json"]["text"] == "[sad] Hi"
+    assert sent["json"]["reference_id"] == "abc123"
+    assert sent["json"]["prosody"] == {"speed": 0.85}
+
+
+def test_fish_search_results(monkeypatch):
+    answer = FakeResponse(200, {"total": 2, "items": [
+        {"_id": "v1", "type": "tts", "title": "Vietnamese English teacher", "tags": ["female", "english"],
+         "description": "A woman", "samples": [{"audio": "https://example.com/a.mp3"}], "task_count": 50},
+        {"_id": "v2", "type": "tts", "title": "Old man narrator", "tags": ["male"], "samples": [],
+         "task_count": 9},
+    ]})
+    monkeypatch.setattr("providers.fish_provider.requests.get", lambda *a, **k: answer)
+    found = FishProvider("fish-key-1234567890").search_voices("Vietnamese")
+    assert [v["id"] for v in found] == ["v1", "v2"]
+    assert found[0]["gender_guess"] == "Female" and found[0]["sample"].endswith("a.mp3")
+    assert found[1]["gender_guess"] == "Male"
+
+
+def test_fish_add_and_remove_voice(client, tmp_path):
+    response = client.post("/api/fish/voices", json={"id": "v1", "name": "Linh", "gender": "Female",
+                                                     "accent": "en-VN"})
+    assert response.get_json()["ok"]
+    voices = client.get("/api/voices").get_json()
+    linh = [v for v in voices if v["provider"] == "fish"]
+    assert linh and linh[0]["name"] == "Linh" and linh[0]["accents"] == ["en-VN"]
+    assert not linh[0]["ready"]  # no Fish key yet
+    assert "Fish Audio key" in speak(client, voice="fish:v1", accent="en-VN").get_json()["error"]
+    client.delete("/api/fish/voices/v1")
+    assert not [v for v in client.get("/api/voices").get_json() if v["provider"] == "fish"]

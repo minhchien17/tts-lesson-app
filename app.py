@@ -14,7 +14,8 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 
 from config import Config
 from database.db import init_db
-from providers import ACCENTS, TONES, GeminiProvider, ProviderError, build_providers
+from providers import (ACCENT_GROUPS, ACCENTS, TONES, FishProvider, GeminiProvider,
+                       ProviderError, build_providers)
 from services.search_service import SearchService
 from services.settings_store import SettingsStore
 from services.speech_service import SpeechService, accent_label, tone_label
@@ -36,7 +37,7 @@ def create_app(config=Config, providers=None, start_downloads=True):
 
     @app.context_processor
     def helpers():
-        return {"accents": ACCENTS, "tones": TONES, "tone_label": tone_label,
+        return {"accents": ACCENTS, "accent_groups": ACCENT_GROUPS, "tones": TONES, "tone_label": tone_label,
                 "accent_label": accent_label}
 
     # ---------- Pages ----------
@@ -62,12 +63,21 @@ def create_app(config=Config, providers=None, start_downloads=True):
     def history():
         return redirect(url_for("library", **request.args))
 
+    def mask(key):
+        return f"{key[:4]}••••••••{key[-4:]}" if len(key) > 8 else ""
+
     @app.route("/settings")
     def settings_page():
         gemini = providers.get("gemini")
-        key = gemini.api_key if gemini else ""
-        masked = f"{key[:4]}••••••••{key[-4:]}" if len(key) > 8 else ""
-        return render_template("settings.html", gemini_ready=bool(key), masked_key=masked)
+        fish = providers.get("fish")
+        return render_template(
+            "settings.html",
+            gemini_ready=bool(gemini and gemini.is_ready()),
+            masked_key=mask(gemini.api_key) if gemini else "",
+            fish_ready=bool(fish and fish.is_ready()),
+            fish_masked_key=mask(fish.api_key) if fish else "",
+            fish_voices=fish.saved_voices if fish else [],
+        )
 
     # ---------- Actions used by the page's JavaScript ----------
 
@@ -76,6 +86,7 @@ def create_app(config=Config, providers=None, start_downloads=True):
         return jsonify({
             "kokoro": kokoro.status if kokoro else {"state": "ready", "progress": 100},
             "gemini": bool(providers.get("gemini") and providers["gemini"].is_ready()),
+            "fish": bool(providers.get("fish") and providers["fish"].is_ready()),
         })
 
     @app.route("/api/retry-download", methods=["POST"])
@@ -126,6 +137,64 @@ def create_app(config=Config, providers=None, start_downloads=True):
             providers["gemini"] = GeminiProvider(key)
             speech.providers = providers
         return jsonify({"ok": ok, "message": message}), (200 if ok else 400)
+
+    # ---------- Fish Audio (Settings page) ----------
+
+    def reload_fish():
+        providers["fish"] = FishProvider(settings.get("fish_api_key") or config.FISH_API_KEY,
+                                         settings.get("fish_voices", []))
+        speech.providers = providers
+
+    @app.route("/api/settings/fish", methods=["POST", "DELETE"])
+    def api_fish_key():
+        if request.method == "DELETE":
+            settings.set("fish_api_key", "")
+            reload_fish()
+            return jsonify({"ok": True, "message": "Fish Audio key removed."})
+        key = ((request.get_json(silent=True) or {}).get("key") or "").strip()
+        if len(key) < 16:
+            return jsonify({"ok": False, "message": "That doesn't look like a Fish Audio key."}), 400
+        ok, message = FishProvider.check_key(key)
+        if ok:
+            settings.set("fish_api_key", key)
+            reload_fish()
+        return jsonify({"ok": ok, "message": message}), (200 if ok else 400)
+
+    @app.route("/api/fish/search")
+    def api_fish_search():
+        fish = providers.get("fish")
+        if not fish or not fish.is_ready():
+            return jsonify({"error": "Add your Fish Audio key first."}), 400
+        try:
+            return jsonify(fish.search_voices(request.args.get("q", "").strip()))
+        except ProviderError as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.route("/api/fish/voices", methods=["POST"])
+    def api_fish_add_voice():
+        data = request.get_json(silent=True) or {}
+        voice_id = str(data.get("id", "")).strip()
+        name = " ".join(str(data.get("name", "")).split())[:30]
+        if not voice_id or not name:
+            return jsonify({"ok": False, "message": "Give the voice a name first."}), 400
+        voice = {
+            "id": voice_id,
+            "name": name,
+            "gender": "Male" if data.get("gender") == "Male" else "Female",
+            "accent": data.get("accent") if data.get("accent") in ACCENTS else "en-US",
+            "description": " ".join(str(data.get("description", "")).split())[:40] or "From Fish Audio",
+        }
+        voices = [v for v in settings.get("fish_voices", []) if v["id"] != voice_id] + [voice]
+        settings.set("fish_voices", voices)
+        reload_fish()
+        return jsonify({"ok": True, "message": f"{name} was added to your voices! 🎉"})
+
+    @app.route("/api/fish/voices/<voice_id>", methods=["DELETE"])
+    def api_fish_remove_voice(voice_id):
+        voices = [v for v in settings.get("fish_voices", []) if v["id"] != voice_id]
+        settings.set("fish_voices", voices)
+        reload_fish()
+        return jsonify({"ok": True})
 
     # ---------- Audio files ----------
 
