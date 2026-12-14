@@ -6,6 +6,12 @@ from datetime import datetime
 from database.db import clean_tags, connect, set_tags
 from providers import ACCENTS, TONES, ProviderError
 
+# Must match the breed names in static/js/cats.js. Voices get breeds in turn,
+# so voices next to each other always look different.
+CAT_BREEDS = ["ginger", "persian", "siamese", "mainecoon", "sphynx", "tiger", "bengal",
+              "scottish", "russian", "tuxedo", "calico", "british", "ragdoll", "black",
+              "lion", "mau"]
+
 
 class SpeechService:
     def __init__(self, providers, config):
@@ -20,8 +26,13 @@ class SpeechService:
                 data = voice.to_dict()
                 data["ready"] = provider.is_ready()
                 data["provider_label"] = provider.label
+                data["breed"] = CAT_BREEDS[len(voices) % len(CAT_BREEDS)]
                 voices.append(data)
         return voices
+
+    def breeds(self):
+        """{"kokoro:bf_emma": "siamese", ...} so saved speeches show the same cat."""
+        return {v["key"]: v["breed"] for v in self.all_voices()}
 
     def find_voice(self, voice_key):
         provider_key, _, voice_id = (voice_key or "").partition(":")

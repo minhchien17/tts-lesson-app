@@ -298,3 +298,39 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; font-weight
 .fish-chip { display: flex; align-items: center; gap: .6rem; padding: .4rem .6rem .4rem .4rem; border: 2px solid var(--line); border-radius: 999px; background: #fffdfa; }
 .fish-chip .avatar { width: 40px; height: 40px; }
 .small { font-size: .88rem; }
+
+/* ---------- Cat breeds ---------- */
+.voice .breed { font-size: .74rem; color: var(--coral-dark); font-weight: 800; }
+.breed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .7rem; }
+.breed-card {
+  display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .7rem .4rem;
+  background: #fffdfa; color: var(--ink); border: 2.5px solid var(--line); border-radius: 18px;
+  box-shadow: none; white-space: normal; font-weight: 800; font-size: .86rem; text-align: center;
+}
+.breed-card:hover { background: #fff; border-color: #f3c9b5; transform: translateY(-2px); }
+.breed-card:active { transform: none; box-shadow: none; }
+.breed-card.selected { border-color: var(--coral); background: var(--coral-soft); box-shadow: 0 0 0 4px rgba(255, 122, 89, .18); }
+.breed-card .avatar { width: 78px; height: 82px; }
+.breed-card:hover .avatar { animation: bump .35s; }
+.voice:hover .avatar { animation: bump .35s; }
+
+/* ---------- Extra cuteness ---------- */
+.hero .mascot { animation: float 3.2s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-6px) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .hero .mascot { animation: none; } }
+
+/* little cat ears on the big button */
+.big-button { position: relative; }
+.big-button::before, .big-button::after {
+  content: ""; position: absolute; top: -13px; width: 0; height: 0;
+  border-left: 13px solid transparent; border-right: 13px solid transparent;
+  border-bottom: 18px solid var(--coral);
+}
+.big-button::before { left: 22px; transform: rotate(-12deg); }
+.big-button::after { right: 22px; transform: rotate(12deg); }
+.big-button:hover::before, .big-button:hover::after { border-bottom-color: var(--coral-dark); }
+.big-button:disabled::before, .big-button:disabled::after { border-bottom-color: #d9cfc7; }
+
+/* softer pastel feelings */
+.tone.on { background: linear-gradient(135deg, #a593ff, #8b7cf6); }
+.step-num { background: linear-gradient(135deg, #ff9a7a, var(--coral)); }

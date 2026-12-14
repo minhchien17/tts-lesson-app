@@ -3,7 +3,7 @@
 {% block content %}
 
 <section class="hero">
-  <div class="mascot" data-cat="story" data-fur="brown" data-accessory="bowtie"></div>
+  <div class="mascot" data-cat="story" data-mascot></div>
   <div class="bubble">
     <h1>Your library</h1>
     <p>Every speech you make lives here. Search, replay, download or tag them, for example “Unit 5”.</p>
@@ -55,7 +55,7 @@
 
 {% for s in speeches %}
   <article class="card speech">
-    <div class="avatar" data-cat="{{ s.tone if s.tone in tones else 'cheerful' }}" data-cat-name="{{ s.voice_name }}"></div>
+    <div class="avatar" data-cat="{{ s.tone if s.tone in tones else 'cheerful' }}" data-breed="{{ breeds.get(s.provider ~ ':' ~ s.voice_id, 'ginger') }}"></div>
     <div>
       <p class="speech-text clamp" title="Click to show all" onclick="this.classList.toggle('clamp')">{{ s.text }}</p>
       <div class="meta">
@@ -83,7 +83,7 @@
   </article>
 {% else %}
   <div class="card empty">
-    <div class="avatar" data-cat="{{ 'surprised' if any_filter else 'calm' }}" data-fur="grey"></div>
+    <div class="avatar" data-cat="{{ 'surprised' if any_filter else 'calm' }}" data-breed="scottish"></div>
     <div>
       {% if any_filter %}
         <strong>Nothing found.</strong> Try other words, or <a href="{{ url_for('library') }}">clear the search</a>.

@@ -3,7 +3,7 @@
 {% block content %}
 
 <section class="hero">
-  <div class="mascot" id="mascot" data-cat="cheerful" data-fur="ginger" data-accessory="headphones"></div>
+  <div class="mascot" id="mascot" data-cat="cheerful" data-mascot data-accessory="headphones"></div>
   <div class="bubble">
     <h1>Hi! What shall I read today?</h1>
     <p>Type your text, pick a voice and a feeling, then press the big button. Everything you make is saved in <a href="{{ url_for('library') }}">My library</a>.</p>
@@ -11,7 +11,7 @@
 </section>
 
 <div id="setup-banner" class="card setup-banner" hidden>
-  <div class="avatar" data-cat="excited" data-fur="grey" data-accessory="scarf"></div>
+  <div class="avatar" data-cat="excited" data-breed="tiger"></div>
   <div class="grow">
     <strong id="setup-title">Getting the free voices ready (first time only)</strong>
     <div class="progress"><span id="setup-progress"></span></div>
@@ -64,7 +64,7 @@
     </div>
     <div class="voice-grid" id="voice-grid"><span class="paws"><span>🐾</span><span>🐾</span><span>🐾</span></span></div>
     <div class="empty" id="voice-empty" hidden>
-      <div class="avatar" data-cat="nervous" data-fur="cream"></div>
+      <div class="avatar" data-cat="nervous" data-breed="sphynx"></div>
       <div id="voice-empty-text"></div>
     </div>
   </section>
@@ -73,7 +73,7 @@
   <section class="card">
     <div class="step-title"><span class="step-num">3</span><h2>Choose a feeling</h2></div>
     <div class="tone-layout">
-      <div class="tone-cat" id="tone-cat" data-cat="neutral" data-fur="lilac" data-accessory="bow"></div>
+      <div class="tone-cat" id="tone-cat" data-cat="neutral" data-breed="ginger"></div>
       <div>
         <div class="tone-grid" id="tone-grid">
           {% for key, tone in tones.items() %}

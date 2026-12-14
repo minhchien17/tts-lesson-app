@@ -37,7 +37,8 @@ def create_app(config=Config, providers=None, start_downloads=True):
 
     @app.context_processor
     def helpers():
-        return {"accents": ACCENTS, "accent_groups": ACCENT_GROUPS, "tones": TONES, "tone_label": tone_label,
+        return {"accents": ACCENTS, "accent_groups": ACCENT_GROUPS, "tones": TONES,
+                "breeds": speech.breeds(), "tone_label": tone_label,
                 "accent_label": accent_label}
 
     # ---------- Pages ----------

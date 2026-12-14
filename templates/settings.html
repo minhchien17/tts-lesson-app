@@ -3,11 +3,18 @@
 {% block content %}
 
 <section class="hero">
-  <div class="mascot" data-cat="serious" data-fur="black" data-accessory="bowtie"></div>
+  <div class="mascot" data-cat="serious" data-mascot></div>
   <div class="bubble">
     <h1>Settings</h1>
     <p>The free voices need no setup. Add a free key below to unlock ✨ feelings and even more accents.</p>
   </div>
+</section>
+
+<!-- ================= Mascot ================= -->
+<section class="card">
+  <div class="step-title"><h2>🐱 Choose your mascot</h2><span class="hint">👑 = royal breed</span></div>
+  <p class="muted" style="margin-top:0">Your mascot appears at the top of every page. Every voice has its own cat too!</p>
+  <div class="breed-grid" id="breed-grid"></div>
 </section>
 
 <!-- ================= Fish Audio ================= -->
@@ -56,7 +63,7 @@
     <div class="fish-mine">
       {% for v in fish_voices %}
         <div class="fish-chip">
-          <span class="avatar" data-cat="cheerful" data-cat-name="{{ v.name }}"></span>
+          <span class="avatar" data-cat="cheerful" data-breed="{{ breeds.get('fish:' ~ v.id, 'ginger') }}"></span>
           <span><b>{{ v.name }}</b><br><small class="muted">{{ accents.get(v.accent, v.accent) }} · {{ v.gender }}</small></span>
           <button type="button" class="danger small" data-remove-voice="{{ v.id }}" title="Remove">✕</button>
         </div>
@@ -127,6 +134,24 @@
   function show(box, text, ok) {
     box.textContent = text; box.className = "alert " + (ok ? "success" : "error"); box.hidden = false;
   }
+
+  // ----- Mascot picker -----
+  function renderBreeds() {
+    const grid = document.getElementById("breed-grid");
+    const chosen = Cats.mascot();
+    grid.innerHTML = "";
+    Cats.BREED_IDS.forEach((id) => {
+      const b = Cats.BREEDS[id];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "breed-card" + (id === chosen ? " selected" : "");
+      button.innerHTML = `<span class="avatar">${Cats.makeCat({ breed: id, mood: id === chosen ? "cheerful" : "neutral" })}</span>
+        <span class="name">${b.royal ? "👑 " : ""}${b.name}</span>`;
+      button.addEventListener("click", () => { Cats.setMascot(id); renderBreeds(); });
+      grid.appendChild(button);
+    });
+  }
+  renderBreeds();
 
   // ----- Save / remove keys -----
   document.querySelectorAll("[data-save-key]").forEach((button) =>

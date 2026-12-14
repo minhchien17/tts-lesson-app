@@ -81,6 +81,8 @@ The IELTS Listening test mostly uses **British, Australian, New Zealand, America
 4. **Choose a speed** and, if you like, add **tags** such as `Unit 5, listening`.
 5. Press **🐾 Read it aloud!** The audio plays straight away. Click **⬇️ Download MP3** to save it for your slides, Google Classroom or WhatsApp.
 
+Every voice has its own cat breed, and the cat's face changes with the feeling you pick. Choose your favourite mascot in **⚙️ Settings**.
+
 Open **📚 My library** to find old speeches. Click a tag to filter, search for any word, and use **🔁 Use text again** to make a new version, for example slower or with another voice.
 
 ---
@@ -113,7 +115,8 @@ Everything you make is in the **`data`** folder inside the app folder: the libra
 - **[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)** (open source, Apache 2.0) makes the free offline voices.
 - **[edge-tts](https://github.com/rany2/edge-tts)** reaches the free online voices built into the Microsoft Edge browser. It isn't an official service, so it may stop working one day.
 - **[Fish Audio](https://docs.fish.audio)** (free `s3-pro-free` model) and **[Google Gemini TTS](https://ai.google.dev/gemini-api/docs/generate-content/speech-generation)** make the voices with feelings.
-- **SQLite** stores your library in one file. The cats are drawn with code. 🐾
+- **SQLite** stores your library in one file.
+- The cats are drawn with code (`static/js/cats.js`): 16 breeds, including royal ones 👑, a Sphynx and a baby tiger. Choose your mascot in Settings. 🐾
 
 ```
 tts-lesson-app/

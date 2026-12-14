@@ -67,7 +67,6 @@ function setMood(tone) {
 const isLocked = (v) => !v.ready && v.provider !== "kokoro";
 
 function voiceCard(v) {
-  const cat = window.Cats.catFor(v.name);
   const locked = isLocked(v);
   const btn = document.createElement("button");
   btn.type = "button";
@@ -82,8 +81,9 @@ function voiceCard(v) {
   btn.innerHTML = `
     ${v.recommended ? '<span class="star">⭐</span>' : ""}
     ${locked ? '<span class="lock">🔒</span>' : ""}
-    <span class="avatar">${window.Cats.makeCat({ fur: cat.fur, accessory: cat.accessory })}</span>
+    <span class="avatar">${window.Cats.makeCat({ breed: v.breed })}</span>
     <span class="name">${escapeHtml(v.name)}</span>
+    <span class="breed">${window.Cats.BREEDS[v.breed]?.royal ? "👑 " : ""}${escapeHtml(window.Cats.BREEDS[v.breed]?.name || "")}</span>
     <span class="desc">${escapeHtml(v.description)}</span>
     <span class="tags"><span class="badge">${v.gender === "Female" ? "♀ Female" : "♂ Male"}</span>${kind}</span>`;
   btn.addEventListener("click", () => {
@@ -104,7 +104,7 @@ function unlockCard(count) {
   a.className = "voice unlock";
   a.href = settingsUrl;
   a.innerHTML = `
-    <span class="avatar">${window.Cats.makeCat({ fur: "lilac", mood: "excited", accessory: "bow" })}</span>
+    <span class="avatar">${window.Cats.makeCat({ breed: "lion", mood: "excited" })}</span>
     <span class="name">+${count} voices with feelings</span>
     <span class="desc">Cheerful, sad, excited… and more accents!</span>
     <span class="tags"><span class="badge tones">✨ Unlock free</span></span>`;
@@ -147,6 +147,11 @@ function renderVoices() {
 
 function renderTones() {
   const voice = currentVoice();
+  const toneCat = $("tone-cat");
+  if (voice && toneCat.dataset.breed !== voice.breed) {  // the feelings cat is the chosen voice's cat
+    toneCat.dataset.breed = voice.breed;
+    window.Cats.fillCats(toneCat.parentElement);
+  }
   const canFeel = voice && voice.tones.length > 1;
   document.querySelectorAll("#tone-grid .tone").forEach((b) => {
     b.disabled = !canFeel && b.dataset.tone !== "neutral";
@@ -265,8 +270,7 @@ async function speak(event) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Something went wrong.");
-    const cat = window.Cats.catFor(voice.name);
-    $("result-cat").innerHTML = window.Cats.makeCat({ fur: cat.fur, accessory: cat.accessory, mood: moodFor(tone) });
+    $("result-cat").innerHTML = window.Cats.makeCat({ breed: voice.breed, mood: moodFor(tone) });
     $("player").src = data.audio_url;
     $("download").href = data.download_url;
     $("result").hidden = false;
