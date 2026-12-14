@@ -1,0 +1,16 @@
+# Private keys: never upload
+.env
+
+# Your speeches and audio stay on your computer
+data/
+
+# Python files that are created automatically
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# System files
+.DS_Store
+Thumbs.db

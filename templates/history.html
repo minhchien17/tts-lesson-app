@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}My speeches · Lesson Voices{% endblock %}
+{% block content %}
+<form method="get" class="card search">
+  <div class="grid">
+    <div>
+      <label for="words">Words</label>
+      <input type="text" id="words" name="words" value="{{ filters.words }}" placeholder="e.g. weather">
+    </div>
+    <div>
+      <label for="tag">Tag</label>
+      <select id="tag" name="tag">
+        <option value="">Any tag</option>
+        {% for tag in options.tags %}
+          <option value="{{ tag }}" {{ 'selected' if tag == filters.tag }}>{{ tag }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="tone">Tone</label>
+      <select id="tone" name="tone">
+        <option value="">Any tone</option>
+        {% for tone in options.tones %}
+          <option value="{{ tone }}" {{ 'selected' if tone == filters.tone }}>{{ tone }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="voice">Voice</label>
+      <select id="voice" name="voice">
+        <option value="">Any voice</option>
+        {% for v in options.voices %}
+          <option value="{{ v.voice_id }}" {{ 'selected' if v.voice_id == filters.voice }}>
+            {{ v.voice_name }} ({{ accents.get(v.accent, v.accent) }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="accent">Accent</label>
+      <select id="accent" name="accent">
+        <option value="">Any accent</option>
+        {% for code, name in accents.items() %}
+          <option value="{{ code }}" {{ 'selected' if code == filters.accent }}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <button type="submit">🔍 Search</button>
+  <a href="{{ url_for('history') }}" class="button secondary">Clear</a>
+</form>
+
+<p class="muted">{{ speeches|length }} speech{{ '' if speeches|length == 1 else 'es' }} found</p>
+
+{% for s in speeches %}
+  <article class="card speech">
+    <p class="speech-text">{{ s.text }}</p>
+    <p class="muted small">
+      {{ s.voice_name }} · {{ s.gender }} · {{ accents.get(s.accent, s.accent) }} ·
+      <strong>{{ s.tone }}</strong> · {{ s.speed }}× · {{ s.created_at }}
+    </p>
+    <audio controls preload="none" src="{{ url_for('audio', file_name=s.audio_file) }}"></audio>
+    <div class="row">
+      <a class="button secondary" href="{{ url_for('download', speech_id=s.id) }}">⬇ Download</a>
+      <form method="post" action="{{ url_for('update_tags', speech_id=s.id) }}" class="inline">
+        <input type="text" name="tags" value="{{ s.tags or '' }}" placeholder="Add tags, e.g. Unit 5">
+        <button type="submit" class="secondary">Save tags</button>
+      </form>
+      <form method="post" action="{{ url_for('delete_speech', speech_id=s.id) }}" class="inline"
+            onsubmit="return confirm('Delete this speech and its audio?');">
+        <button type="submit" class="danger">Delete</button>
+      </form>
+    </div>
+  </article>
+{% else %}
+  <p>No speeches yet. <a href="{{ url_for('index') }}">Make your first one!</a></p>
+{% endfor %}
+{% endblock %}
